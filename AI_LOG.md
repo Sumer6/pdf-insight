@@ -31,3 +31,7 @@ Review subagenta Claude Code wskazał trzy błędy, które przeszły wcześniejs
 OCR w przeglądarce, przygotowany wcześniej przez Codex, miał limit 8 s. Pomiar wykazał 8–20 s odczytu jednej strony skanu, więc wynik OCR zwykle przepadał, a użytkownik i tak czekał. Wyłączyłem OCR. Model czyta skany bezpośrednio z PDF.
 
 Pierwsza wersja podziału długich dokumentów, napisana przez Claude Code, przeszła testy, ale review subagenta wykazał, że jedna słaba część (np. ostatnia strona z podpisami) psuła analizę całego dokumentu, a ponowienia w częściach nie mieściły się w czasie. Poprawki: równe części, pomijanie nieudanej części, brak ponowień w częściach, zapasowe podsumowanie, limit 100 stron i rezerwacja wywołań z góry. Ponowny test fikcyjnej umowy 35 stron: HTTP 200 w 7,1 s.
+
+Moja poprawka liczenia zdań (Claude Code) wprowadziła nowy błąd: „r.” po dacie łączyło dwa zdania, więc poprawne podsumowanie z 3 zdań liczyło się jako 2. Diagnostyka czasów pokazała ponowienia w 2 z 3 analiz i czas ok. 26 s. Test odtworzył błąd, a poprawka łączy fragmenty tylko po skrótach, które nie kończą zdania, lub gdy kolejny fragment zaczyna się małą literą. W kolejnych 3 analizach nie było ponowień.
+
+Model opisywał stawkę z zeskanowanego aneksu w podsumowaniu, ale nie dodawał jej do tabeli kwot. Zmiana promptu nie pomogła w 3 próbach. Osobne wywołanie dla samej strony skanu odczytało obie stawki, więc serwer wykonuje je równolegle z główną analizą.
