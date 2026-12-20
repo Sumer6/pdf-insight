@@ -1,28 +1,19 @@
 import { analysisSchema } from "../../shared/analysis";
 import type { PdfSelection } from "../lib/pdf";
 
-export async function analyzePdf({ file, metadata, scans }: PdfSelection) {
+export async function analyzePdf({ file, metadata }: PdfSelection) {
   const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
   const signal = AbortSignal.timeout(35000);
   let response: Response;
   let body: unknown;
   try {
-    const form = new FormData();
-    if (scans.length) {
-      form.append(
-        "pdf",
-        file.slice(0, file.size, "application/pdf"),
-        "document.pdf",
-      );
-      form.append("ocr", JSON.stringify(scans));
-    }
     response = await fetch(base + "/api/analyze", {
       method: "POST",
       headers: {
-        ...(!scans.length && { "Content-Type": "application/pdf" }),
+        "Content-Type": "application/pdf",
         "X-File-Name": encodeURIComponent(file.name),
       },
-      body: scans.length ? form : file,
+      body: file,
       signal,
       redirect: "error",
     });

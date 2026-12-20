@@ -26,10 +26,8 @@ it("handles corrupt PDFs", async () => {
   ).rejects.toThrow("uszkodzony");
 });
 
-it("recognizes only empty pages and closes the OCR worker", async () => {
+it("reports pages without a text layer without running OCR", async () => {
   const { vi } = await import("vitest");
-  const recognize = vi.fn().mockResolvedValue("  Scan  ");
-  const close = vi.fn(async () => undefined);
   const page = (str: string) => ({
     getTextContent: async () => ({ items: [{ str }] }),
     cleanup: vi.fn(),
@@ -41,47 +39,11 @@ it("recognizes only empty pages and closes the OCR worker", async () => {
     }),
     destroy: vi.fn(),
   }));
-  const file = new File(["%PDF-1.7"], "sample.pdf");
   const result = await readPdf(
-    file,
+    new File(["%PDF-1.7"], "sample.pdf"),
     load as unknown as typeof getDocument,
-    async () => ({ recognize, close }),
   );
-  expect(result.scans).toEqual([{ page: 2, text: "Scan" }]);
-  expect(recognize).toHaveBeenCalledTimes(1);
-  expect(close).toHaveBeenCalledOnce();
-  const fallback = await readPdf(
-    file,
-    load as unknown as typeof getDocument,
-    async () => {
-      throw new Error("offline");
-    },
-  );
-  expect(fallback.scans).toEqual([]);
-  expect(fallback.emptyPages).toEqual([2]);
+  expect(result.emptyPages).toEqual([2]);
+  expect(result.texts).toEqual(["text", ""]);
+  expect(result).not.toHaveProperty("scans");
 });
-
-it("continues if OCR initialization never resolves", async () => {
-  const { vi } = await import("vitest");
-  const page = {
-    getTextContent: async () => ({ items: [] }),
-    cleanup: vi.fn(),
-  };
-  const load = () => ({
-    promise: Promise.resolve({ numPages: 1, getPage: async () => page }),
-    destroy: vi.fn(),
-  });
-  const file = new File(["%PDF-1.7"], "sample.pdf");
-  vi.useFakeTimers();
-  try {
-    const result = readPdf(
-      file,
-      load as unknown as typeof getDocument,
-      () => new Promise(() => {}),
-    );
-    await vi.advanceTimersByTimeAsync(9000);
-    await expect(result).resolves.toMatchObject({ scans: [] });
-  } finally {
-    vi.useRealTimers();
-  }
-}, 1200);
