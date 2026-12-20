@@ -3,8 +3,11 @@ on:
   push:
     branches: [develop, main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
+env:
+  VITE_API_URL: ${{ vars.VITE_API_URL || 'https://pdf-insight-api-production.up.railway.app' }}
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -19,3 +22,43 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: Check API and CORS before publishing
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          const api = new URL(process.env.VITE_API_URL);
+          assert.equal(api.protocol, "https:");
+          const origin = "https://sumer6.github.io";
+          const health = await fetch(new URL("/api/health", api), {signal: AbortSignal.timeout(20000)});
+          assert.equal(health.status, 200);
+          assert.equal((await health.json()).status, "ok");
+          const preflight = await fetch(new URL("/api/analyze", api), {
+            method: "OPTIONS",
+            headers: { Origin: origin, "Access-Control-Request-Method": "POST",
+              "Access-Control-Request-Headers": "content-type,x-file-name" },
+            signal: AbortSignal.timeout(20000)
+          });
+          assert.ok(preflight.ok);
+          assert.equal(preflight.headers.get("access-control-allow-origin"), origin);
+          JS
+      - uses: actions/upload-pages-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: dist
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment

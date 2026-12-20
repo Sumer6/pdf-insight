@@ -318,8 +318,11 @@ test("rejects OCR outside the PDF before calling the model", async () => {
 test.each([true, false])(
   "isolates IP limits behind Railway only when configured (%s)",
   async (railway) => {
+    // Keep requests in one rate-limit window even at a minute boundary.
+    vi.useFakeTimers({ toFake: ["Date"] });
     vi.stubEnv("RAILWAY_SERVICE_ID", railway ? "test-service" : undefined);
     onTestFinished(() => {
+      vi.useRealTimers();
       vi.unstubAllEnvs();
     });
     const { post } = await setup();
