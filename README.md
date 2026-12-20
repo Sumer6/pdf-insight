@@ -31,7 +31,7 @@ React, TypeScript i Vite tworzą statyczny frontend. PDF.js odczytuje strony i w
 
 Serwer Express weryfikuje plik i metadane, a następnie przekazuje PDF do OpenAI Responses API z opcją `store: false`. Plik jest przetwarzany w pamięci i nie jest zapisywany na serwerze. Historia analiz (F-09) zapisuje w `localStorage` przeglądarki do 10 ostatnich wyników, bez plików PDF. Każdy wpis można usunąć lub wyczyścić całą historię. Zasady przetwarzania danych przez dostawcę API obowiązują niezależnie od ustawień aplikacji.
 
-Structured Outputs określa pola odpowiedzi. Wspólny schemat Zod sprawdza m.in. wymagane pola, prawidłowość dat i liczebność punktów. Serwer odczytuje liczbę stron z PDF i weryfikuje kwoty. Przeglądarka ponownie sprawdza JSON przed wyświetleniem. Długie dokumenty są analizowane w jednym żądaniu, bez podziału na fragmenty.
+Structured Outputs określa pola odpowiedzi. Wspólny schemat Zod sprawdza m.in. wymagane pola, prawidłowość dat i liczebność punktów. Serwer odczytuje liczbę stron z PDF i weryfikuje kwoty. Przeglądarka ponownie sprawdza JSON przed wyświetleniem. Dokumenty powyżej 30 stron serwer dzieli na części po 10 stron (biblioteka `pdf-lib`, jedyna dodatkowa zależność do podziału PDF). Każda część przechodzi tę samą analizę i walidację co krótki dokument, a model widzi także obrazy stron. Części są analizowane równolegle. Serwer łączy kwoty, daty, podmioty i słowa kluczowe bez duplikatów i przelicza numery stron na fizyczne. Jedno dodatkowe wywołanie AI tworzy wspólne podsumowanie i punkty z podsumowań części.
 
 Backend na Railway korzysta z `npm start` i kontroli `GET /api/health`. W publicznej sieci Railway limit IP korzysta z [nagłówka X-Real-IP](https://docs.railway.com/networking/public-networking/specs-and-limits). Dozwolonym źródłem przeglądarki w produkcji jest `https://sumer6.github.io`. CORS nie zastępuje uwierzytelniania.
 
@@ -78,7 +78,7 @@ Wyniki `invalid_json`, `invalid_schema` i `invalid_page` wskazują powód ewentu
 
 ### Ograniczenia plików i ruchu
 
-Aplikacja nie ogranicza liczby stron. Bardzo długie dokumenty mogą przekroczyć limit kontekstu modelu lub czas oczekiwania na odpowiedź.
+Aplikacja nie ogranicza liczby stron. Dokument powyżej 30 stron zużywa jedno wywołanie AI na każde 10 stron i jedno na podsumowanie, a serwer sprawdza dzienny limit przed rozpoczęciem. Fikcyjna 35-stronicowa umowa została przeanalizowana lokalnie w 8,3 s. Kontekst między częściami ogranicza się do ich podsumowań, więc zależności między odległymi stronami mogą zostać pominięte. Model może też wyliczyć datę z okresu (np. „30 dni od faktury”), mimo zakazu w instrukcji. Daty warto porównać z oryginałem.
 
 | Ograniczenie | Zachowanie aplikacji |
 | --- | --- |

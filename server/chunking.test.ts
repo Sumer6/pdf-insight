@@ -1,0 +1,124 @@
+import { expect, test, vi } from "vitest";
+import { PDFDocument } from "pdf-lib";
+import { analysisSchema, type Analysis } from "../shared/analysis.ts";
+import { analyzeLong, mergeAnalyses, splitPdf } from "./chunking.ts";
+import type { Attempt } from "./analysis.ts";
+
+async function blankPdf(pages: number) {
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < pages; i++) doc.addPage();
+  return Buffer.from(await doc.save());
+}
+
+function part(fileName: string, pages: number, extra: Partial<Analysis> = {}) {
+  return {
+    document: {
+      fileName,
+      pages,
+      language: "pl",
+      type: "raport" as const,
+      title: "Raport roczny",
+      date: "2026-01-31",
+    },
+    summary: "Część opisuje wyniki. Sprzedaż wzrosła. Koszty spadły.",
+    keyPoints: ["Wyniki", "Sprzedaż", "Koszty"],
+    entities: { organizations: ["Alfa S.A."], people: [] },
+    amounts: [],
+    dates: [],
+    keywords: ["sprzedaż"],
+    ...extra,
+  };
+}
+
+test("splits a PDF into page ranges", async () => {
+  const chunks = await splitPdf(await blankPdf(25), 10);
+  expect(chunks.map((c) => [c.firstPage, c.pages])).toEqual([
+    [1, 10],
+    [11, 10],
+    [21, 5],
+  ]);
+  const last = await PDFDocument.load(chunks[2].pdf);
+  expect(last.getPageCount()).toBe(5);
+});
+
+test("merges partial results with physical page numbers and no duplicates", () => {
+  const merged = mergeAnalyses(
+    [
+      {
+        firstPage: 1,
+        result: part("a.pdf", 10, {
+          amounts: [{ value: 100, currency: "PLN", context: "Cena", page: 3 }],
+          dates: [{ date: "2026-01-31", context: "Data raportu" }],
+          unreadablePages: [2],
+        }),
+      },
+      {
+        firstPage: 11,
+        result: part("a.pdf", 5, {
+          amounts: [{ value: 50, currency: "EUR", context: "Opłata", page: 2 }],
+          dates: [{ date: "2026-01-31", context: "Data raportu" }],
+          entities: { organizations: ["Alfa S.A.", "Beta"], people: ["Jan"] },
+          keywords: ["sprzedaż", "koszty"],
+          omittedAmounts: [{ page: 4, count: 1 }],
+        }),
+      },
+    ],
+    { fileName: "raport.pdf", pages: 15 },
+    {
+      summary: "Raport opisuje rok. Sprzedaż wzrosła. Koszty spadły.",
+      keyPoints: ["Rok", "Sprzedaż", "Koszty"],
+    },
+  );
+  expect(analysisSchema.parse(merged)).toBeTruthy();
+  expect(merged.document).toMatchObject({ fileName: "raport.pdf", pages: 15 });
+  expect(merged.amounts.map((a) => a.page)).toEqual([3, 12]);
+  expect(merged.dates).toHaveLength(1);
+  expect(merged.entities).toEqual({
+    organizations: ["Alfa S.A.", "Beta"],
+    people: ["Jan"],
+  });
+  expect(merged.keywords).toEqual(["sprzedaż", "koszty"]);
+  expect(merged.unreadablePages).toEqual([2]);
+  expect(merged.omittedAmounts).toEqual([{ page: 14, count: 1 }]);
+  expect(merged.summary).toContain("Raport opisuje rok");
+});
+
+test("analyzes every chunk once and combines the summaries", async () => {
+  const pdf = await blankPdf(25);
+  const output = JSON.stringify({
+    unreadablePages: [],
+    result: {
+      document: { language: "pl", type: "raport", title: null, date: null },
+      summary: "Część opisuje wyniki. Sprzedaż wzrosła. Koszty spadły.",
+      keyPoints: ["Wyniki", "Sprzedaż", "Koszty"],
+      entities: { organizationCandidates: [], people: [] },
+      keywords: [],
+      dates: [],
+      amounts: [],
+    },
+  });
+  const request = vi.fn(async () => output);
+  const synthesize = vi.fn(async () => ({
+    summary: "Dokument opisuje rok. Sprzedaż wzrosła. Koszty spadły.",
+    keyPoints: ["Rok", "Sprzedaż", "Koszty"],
+  }));
+  const attempts: Attempt[] = [];
+  const result = await analyzeLong(
+    pdf,
+    { fileName: "dlugi.pdf", pages: 25 },
+    request,
+    new AbortController().signal,
+    attempts,
+    async () => "",
+    synthesize,
+  );
+  expect(request).toHaveBeenCalledTimes(3);
+  expect(synthesize).toHaveBeenCalledOnce();
+  expect(result.document.pages).toBe(25);
+  expect(result.summary).toContain("Dokument opisuje rok");
+  expect(attempts.map((a) => a.outcome)).toEqual([
+    "success",
+    "success",
+    "success",
+  ]);
+});
