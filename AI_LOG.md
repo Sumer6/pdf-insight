@@ -3,7 +3,7 @@
 ## Wykorzystane narzędzia
 
 - ChatGPT — analiza wymagań i wybór architektury aplikacji.
-- Codex — weryfikacja wymagań z oryginalnym briefem, konfiguracja repozytorium i zależności.
+- Codex — weryfikacja wymagań, konfiguracja projektu, implementacja walidacji Zod i odczytu PDF.js oraz testy w Vitest i Chrome.
 
 ## Kluczowe prompty
 
