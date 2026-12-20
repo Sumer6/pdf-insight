@@ -13,4 +13,4 @@
 
 ## Błędy AI i poprawki
 
-Codex dobrał polecenie PowerShell, które w tym środowisku nie zapisało zmian w dokumentacji. Po sprawdzeniu zawartości plików Codex powtórzył edycję w Node.js i zweryfikował wynik za pomocą Git.
+Codex zainstalował TypeScript 7, którego używana wersja typescript-eslint nie obsługiwała. Po zmianie na TypeScript 6.0 czysta instalacja, lint, test HTTP i build przeszły bez błędów.
