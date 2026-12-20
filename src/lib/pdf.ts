@@ -1,8 +1,9 @@
 import type { getDocument } from "pdfjs-dist";
 import { metadataSchema } from "../../shared/analysis.ts";
 
+import { maxBytes, pdfSignature } from "../../shared/upload.ts";
+export { maxBytes };
 export class PdfError extends Error {}
-export const maxBytes = 10_000_000;
 
 export function validateFile(file: File) {
   if (file.size > maxBytes) throw new PdfError("Plik przekracza limit 10 MB.");
@@ -17,7 +18,7 @@ export function validateFile(file: File) {
 export async function readPdf(file: File, load: typeof getDocument) {
   validateFile(file);
   const data = new Uint8Array(await file.arrayBuffer());
-  if (new TextDecoder().decode(data.subarray(0, 5)) !== "%PDF-")
+  if (new TextDecoder().decode(data.subarray(0, 5)) !== pdfSignature)
     throw new PdfError("Plik nie ma prawidłowego nagłówka PDF.");
   const task = load({ data, stopAtErrors: true });
   try {

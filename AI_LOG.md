@@ -3,7 +3,7 @@
 ## Wykorzystane narzędzia
 
 - ChatGPT — analiza wymagań i wybór architektury aplikacji.
-- Codex — weryfikacja wymagań, konfiguracja projektu, implementacja walidacji Zod i odczytu PDF.js oraz testy w Vitest i Chrome.
+- Codex — weryfikacja wymagań, odczyt PDF.js, walidacja Zod, integracja Responses API oraz testy w Vitest i Chrome. Żądania do OpenAI przechwycono lokalnie na potrzeby testów SDK.
 
 ## Kluczowe prompty
 
