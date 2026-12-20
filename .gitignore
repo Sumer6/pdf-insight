@@ -1,0 +1,19 @@
+node_modules/
+dist/
+build/
+coverage/
+.env
+.env.*
+!.env.example
+brief/
+*.log
+.DS_Store
+*.local
+.vercel/
+.railway/
+
+# Local planning and project instructions
+/AGENTS.md
+/SPECIFICATION.md
+/START_PROMPT.md
+/TASKS.md
