@@ -162,7 +162,7 @@ export function Results({ result, onReset }: Props) {
         </button>
         <button onClick={download}>Pobierz JSON</button>
       </div>
-      <section>
+      <section className="overview">
         <div className="eyebrow">
           {doc.type} · {doc.language.toUpperCase()}
         </div>
@@ -174,37 +174,63 @@ export function Results({ result, onReset }: Props) {
           {doc.date ?? "brak danych"}
         </p>
         <PageNotice pages={result.unreadablePages ?? []} />
-        <h3>Podsumowanie</h3>
-        <p lang={doc.language}>{summary}</p>
-        <h3>Kluczowe punkty</h3>
-        <ul lang={doc.language}>
-          {keyPoints.map((point, i) => (
-            <li key={i}>{point}</li>
-          ))}
-        </ul>
+        <nav aria-label="Sekcje wyniku">
+          <a href="#amounts">Kwoty ({amounts.length})</a>
+          <a href="#dates">Daty ({dates.length})</a>
+          <a href="#entities">Organizacje i osoby</a>
+          <a href="#export">JSON</a>
+        </nav>
+        <div className="insights">
+          <div>
+            <h3>Podsumowanie</h3>
+            <p lang={doc.language}>{summary}</p>
+          </div>
+          <div>
+            <h3>Kluczowe punkty</h3>
+            <ul lang={doc.language}>
+              {keyPoints.map((point, i) => (
+                <li key={i}>{point}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
       </section>
-      <section>
+      <section id="amounts" tabIndex={-1}>
         <Amounts
           amounts={amounts}
           omittedAmounts={result.omittedAmounts}
           unlistedAmounts={result.unlistedAmounts}
         />
+      </section>
+      <section id="dates" tabIndex={-1}>
         <h2>Daty</h2>
         {dates.length === 0 && <p>Brak danych</p>}
         {dates.map(({ date, context }, i) => (
           <div className="row" key={i}>
-            <strong>{date}</strong>
+            <strong>
+              <time dateTime={date}>{date}</time>
+            </strong>
             <div>{context}</div>
           </div>
         ))}
+      </section>
+      <section id="entities" tabIndex={-1}>
         <h2>Organizacje</h2>
         <p>{entities.organizations.join(" · ") || "Brak danych"}</p>
         <h2>Osoby</h2>
         <p>{entities.people.join(" · ") || "Brak danych"}</p>
         <h2>Słowa kluczowe</h2>
-        <p>{keywords.join(" · ") || "Brak danych"}</p>
+        {keywords.length ? (
+          <ul className="keywords">
+            {keywords.map((word, i) => (
+              <li key={i}>{word}</li>
+            ))}
+          </ul>
+        ) : (
+          <p>Brak danych</p>
+        )}
       </section>
-      <section>
+      <section id="export" tabIndex={-1}>
         <details>
           <summary>Podgląd JSON</summary>
           <pre tabIndex={0}>{json}</pre>
@@ -213,7 +239,7 @@ export function Results({ result, onReset }: Props) {
           <button className="secondary" onClick={copy}>
             Kopiuj JSON
           </button>
-          <button onClick={download}>Pobierz JSON</button>
+          <a href="#top">Wróć na górę ↑</a>
         </div>
         <div role="status">{copyStatus}</div>
       </section>

@@ -71,3 +71,34 @@ it("identifies one unreadable page by its number", () => {
     "na stronie 11",
   );
 });
+
+it("links to result sections and gives the export one download action", async () => {
+  const { Results } = await import("./Results");
+  const html = renderToStaticMarkup(
+    <Results
+      onReset={() => {}}
+      result={{
+        document: {
+          fileName: "test.pdf",
+          pages: 3,
+          date: null,
+          type: "raport",
+          title: "Raport",
+          language: "pl",
+        },
+        summary: "A. B. C.",
+        keyPoints: ["A", "B", "C"],
+        amounts: [],
+        dates: [],
+        entities: { organizations: ["Acme"], people: [] },
+        keywords: ["próba"],
+      }}
+    />,
+  );
+  for (const id of ["amounts", "dates", "entities", "export"]) {
+    expect(html).toContain('href="#' + id + '"');
+    expect(html).toContain('id="' + id + '"');
+  }
+  expect(html.match(/Pobierz JSON/g)).toHaveLength(1);
+  expect(html).toContain("Acme");
+});

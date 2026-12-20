@@ -3,7 +3,7 @@ import { PdfPicker } from "./components/PdfPicker";
 import "./style.css";
 
 createRoot(document.getElementById("root")!).render(
-  <main>
+  <main id="top" tabIndex={-1}>
     <header>
       PDF <span>Insight</span>
     </header>
