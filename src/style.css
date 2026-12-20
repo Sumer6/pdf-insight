@@ -48,16 +48,53 @@ h2 {
   font-size: 1.15rem;
   margin: 1rem 0 0.25rem;
 }
-p,
-small {
-  color: #515b73;
-}
 p {
+  color: #515b73;
   margin: 0.25rem 0 1rem;
 }
-small {
-  display: block;
-  text-align: center;
+.privacy {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin: 1.25rem auto 0;
+  max-width: 34rem;
+}
+.privacy svg {
+  flex: none;
+  color: #596687;
+}
+.privacy p {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.drop > svg {
+  background: #eceaff;
+  border-radius: 18px;
+  padding: 14px;
+  width: 36px;
+  height: 36px;
+}
+.drop h2 {
+  margin-top: 0.625rem;
+  font-size: 1.25rem;
+  letter-spacing: -0.025em;
+}
+.drop p {
+  font-size: 0.9375rem;
+  margin-bottom: 1.375rem;
+}
+@media (max-width: 36rem) {
+  .drop {
+    padding: 2rem 0.75rem;
+  }
+  .drop h2 {
+    font-size: 1.125rem;
+  }
+  .privacy {
+    margin-top: 1rem;
+  }
 }
 button {
   border: none;

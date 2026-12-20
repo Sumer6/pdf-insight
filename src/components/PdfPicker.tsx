@@ -66,8 +66,8 @@ export function PdfPicker() {
         >
           <path d="M27 5H12a3 3 0 0 0-3 3v32a3 3 0 0 0 3 3h24a3 3 0 0 0 3-3V17L27 5v12h12M24 35V22m-6 6 6-6 6 6" />
         </svg>
-        <h2>Przeciągnij tutaj dokument PDF</h2>
-        <p>Maksymalny rozmiar pliku to 10 MB</p>
+        <h2>Przeciągnij tutaj PDF</h2>
+        <p>Maksymalnie 10 MB</p>
         <input
           hidden
           ref={input}
@@ -78,7 +78,11 @@ export function PdfPicker() {
             e.target.value = "";
           }}
         />
-        <button disabled={busy} onClick={() => input.current?.click()}>
+        <button
+          aria-describedby="pdf-privacy"
+          disabled={busy}
+          onClick={() => input.current?.click()}
+        >
           {busy
             ? "Odczytywanie…"
             : error
@@ -107,7 +111,26 @@ export function PdfPicker() {
           </>
         )}
       </div>
-      <small>Odczyt tekstu odbywa się lokalnie w przeglądarce.</small>
+      <div className="privacy">
+        <svg
+          aria-hidden="true"
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M12 3 4 6v5c0 5 3 8 8 10 5-2 8-5 8-10V6z" />
+          <path d="m9 12 2 2 4-4" />
+        </svg>
+        <p id="pdf-privacy">
+          Odczyt lokalny. Przesłanie dokumentu przez nasz serwer do OpenAI
+          następuje wyłącznie po uruchomieniu analizy AI.
+        </p>
+      </div>
     </section>
   );
 }
