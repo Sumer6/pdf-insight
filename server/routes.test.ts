@@ -314,3 +314,24 @@ test("rejects OCR outside the PDF before calling the model", async () => {
   expect(response.status).toBe(400);
   expect(generate).not.toHaveBeenCalled();
 });
+
+test.each([true, false])(
+  "isolates IP limits behind Railway only when configured (%s)",
+  async (railway) => {
+    vi.stubEnv("RAILWAY_SERVICE_ID", railway ? "test-service" : undefined);
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const { post } = await setup();
+    const first = { "X-Real-IP": "192.0.2.1" };
+    for (let i = 0; i < 5; i++)
+      expect((await post(undefined, first)).status).toBe(200);
+    expect(
+      (await post(undefined, { ...first, "X-Forwarded-For": "192.0.2.7" }))
+        .status,
+    ).toBe(429);
+    expect((await post(undefined, { "X-Real-IP": "192.0.2.2" })).status).toBe(
+      railway ? 200 : 429,
+    );
+  },
+);

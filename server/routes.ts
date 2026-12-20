@@ -1,5 +1,6 @@
 import { pageText } from "../shared/pageText.ts";
 import express from "express";
+import { isIP } from "node:net";
 import OpenAI from "openai";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { metadataSchema } from "../shared/analysis.ts";
@@ -145,7 +146,9 @@ export function analysisRouter(
         minute = now;
         clients.clear();
       }
-      const ip = req.ip ?? "unknown";
+      // Railway's public HTTP edge supplies the client IP.
+      const realIp = process.env.RAILWAY_SERVICE_ID && req.get("X-Real-IP");
+      const ip = realIp && isIP(realIp) ? realIp : (req.ip ?? "unknown");
       const count = clients.get(ip) ?? 0;
       if (active >= 5)
         throw new ApiError(

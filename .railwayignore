@@ -1,0 +1,11 @@
+.env
+.env.*
+brief/
+.git/
+node_modules/
+dist/
+coverage/
+AGENTS.md
+SPECIFICATION.md
+TASKS.md
+START_PROMPT.md
