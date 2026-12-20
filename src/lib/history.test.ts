@@ -77,3 +77,20 @@ describe("local analysis history", () => {
     expect(saveToHistory(storage, analysis("a.pdf"))).toBe(false);
   });
 });
+
+it("treats blocked storage as an empty history", async () => {
+  const { browserStorage } = await import("./history.ts");
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get() {
+      throw new DOMException("blocked", "SecurityError");
+    },
+  });
+  try {
+    expect(browserStorage()).toBeUndefined();
+  } finally {
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else delete (globalThis as { localStorage?: Storage }).localStorage;
+  }
+});

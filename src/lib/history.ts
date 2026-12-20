@@ -12,7 +12,17 @@ const entrySchema = z.object({
 });
 export type HistoryEntry = z.infer<typeof entrySchema>;
 
-export function loadHistory(storage: Storage): HistoryEntry[] {
+// Reading localStorage throws when the browser blocks site data.
+export function browserStorage(): Storage | undefined {
+  try {
+    return localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+export function loadHistory(storage?: Storage): HistoryEntry[] {
+  if (!storage) return [];
   try {
     const parsed = z
       .array(entrySchema)
@@ -23,7 +33,8 @@ export function loadHistory(storage: Storage): HistoryEntry[] {
   }
 }
 
-function write(storage: Storage, entries: HistoryEntry[]) {
+function write(storage: Storage | undefined, entries: HistoryEntry[]) {
+  if (!storage) return false;
   try {
     storage.setItem(key, JSON.stringify(entries));
     return true;
@@ -32,7 +43,7 @@ function write(storage: Storage, entries: HistoryEntry[]) {
   }
 }
 
-export function saveToHistory(storage: Storage, result: Analysis) {
+export function saveToHistory(storage: Storage | undefined, result: Analysis) {
   const entry = {
     id: crypto.randomUUID(),
     savedAt: new Date().toISOString(),
@@ -41,16 +52,16 @@ export function saveToHistory(storage: Storage, result: Analysis) {
   return write(storage, [entry, ...loadHistory(storage)].slice(0, maxEntries));
 }
 
-export function removeFromHistory(storage: Storage, id: string) {
+export function removeFromHistory(storage: Storage | undefined, id: string) {
   write(
     storage,
     loadHistory(storage).filter((entry) => entry.id !== id),
   );
 }
 
-export function clearHistory(storage: Storage) {
+export function clearHistory(storage: Storage | undefined) {
   try {
-    storage.removeItem(key);
+    storage?.removeItem(key);
   } catch {
     // Blocked storage has nothing to clear.
   }

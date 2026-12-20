@@ -133,6 +133,22 @@ test("rejects a long PDF before any call when the daily allowance is too small",
   expect(generate).not.toHaveBeenCalled();
   expect(synthesize).not.toHaveBeenCalled();
 });
+test("rejects documents over 100 pages before any call", async () => {
+  const { post, generate } = await setup();
+  const response = await post(blankPdf(101));
+  expect(response.status).toBe(413);
+  expect(await response.json()).toEqual({
+    error: "Dokument przekracza limit 100 stron.",
+  });
+  expect(generate).not.toHaveBeenCalled();
+});
+test("reserves exactly one call per part plus one for the summary", async () => {
+  const { post, generate, synthesize } = await setup(5);
+  expect((await post(blankPdf(31))).status).toBe(200);
+  expect(generate).toHaveBeenCalledTimes(4);
+  expect(synthesize).toHaveBeenCalledOnce();
+  expect((await post()).status).toBe(429);
+});
 test("keeps a 30-page PDF in a single request", async () => {
   const { post, generate, synthesize } = await setup();
   expect((await post(blankPdf(30))).status).toBe(200);

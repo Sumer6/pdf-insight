@@ -31,14 +31,14 @@ function part(fileName: string, pages: number, extra: Partial<Analysis> = {}) {
 }
 
 test("splits a PDF into page ranges", async () => {
-  const chunks = await splitPdf(await blankPdf(25), 10);
+  const chunks = await splitPdf(await blankPdf(25));
   expect(chunks.map((c) => [c.firstPage, c.pages])).toEqual([
-    [1, 10],
-    [11, 10],
-    [21, 5],
+    [1, 9],
+    [10, 9],
+    [19, 7],
   ]);
   const last = await PDFDocument.load(chunks[2].pdf);
-  expect(last.getPageCount()).toBe(5);
+  expect(last.getPageCount()).toBe(7);
 });
 
 test("merges partial results with physical page numbers and no duplicates", () => {
@@ -121,4 +121,96 @@ test("analyzes every chunk once and combines the summaries", async () => {
     "success",
     "success",
   ]);
+});
+
+const partOutput = (summary: string) =>
+  JSON.stringify({
+    unreadablePages: [],
+    result: {
+      document: { language: "pl", type: "raport", title: null, date: null },
+      summary,
+      keyPoints: ["Wyniki", "Sprzedaż", "Koszty"],
+      entities: { organizationCandidates: [], people: [] },
+      keywords: [],
+      dates: [],
+      amounts: [],
+    },
+  });
+
+test("splits into even parts so the last one is not a single page", async () => {
+  const chunks = await splitPdf(await blankPdf(31));
+  expect(chunks.map((c) => c.pages)).toEqual([8, 8, 8, 7]);
+});
+
+test("keeps the other parts when one part has too little content, without retries", async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(partOutput("Część A. Ma dane. Jest pełna."))
+    .mockResolvedValueOnce("not json")
+    .mockResolvedValueOnce(partOutput("Część C. Ma dane. Jest pełna."));
+  const result = await analyzeLong(
+    await blankPdf(25),
+    { fileName: "dlugi.pdf", pages: 25 },
+    request,
+    new AbortController().signal,
+    [],
+    async () => "",
+    async () => ({
+      summary: "Całość. Ma dane. Jest pełna.",
+      keyPoints: ["A", "B", "C"],
+    }),
+  );
+  expect(request).toHaveBeenCalledTimes(3);
+  expect(result.summary).toBe("Całość. Ma dane. Jest pełna.");
+});
+
+test("falls back to the first part summary when combining fails", async () => {
+  const request = vi.fn(async () =>
+    partOutput("Część A. Ma dane. Jest pełna."),
+  );
+  const result = await analyzeLong(
+    await blankPdf(25),
+    { fileName: "dlugi.pdf", pages: 25 },
+    request,
+    new AbortController().signal,
+    [],
+    async () => "",
+    async () => ({
+      summary: "Jedno. Dwa. Trzy. Cztery. Pięć. Sześć. Siedem.",
+      keyPoints: ["A", "B", "C"],
+    }),
+  );
+  expect(result.summary).toBe("Część A. Ma dane. Jest pełna.");
+});
+
+test("keeps identical amounts listed separately on the same page", () => {
+  const amount = { value: 100, currency: "PLN", context: "Pozycja", page: 2 };
+  const merged = mergeAnalyses(
+    [
+      {
+        firstPage: 1,
+        result: part("a.pdf", 10, { amounts: [amount, amount] }),
+      },
+    ],
+    { fileName: "a.pdf", pages: 31 },
+    { summary: "A. B. C.", keyPoints: ["A", "B", "C"] },
+  );
+  expect(merged.amounts).toHaveLength(2);
+});
+
+test("analyzes the whole PDF at once when it cannot be split", async () => {
+  const request = vi.fn(async () => partOutput("Całość. Ma dane. Jest pełna."));
+  const synthesize = vi.fn();
+  const result = await analyzeLong(
+    Buffer.from("%PDF-1.7 not splittable"),
+    { fileName: "zaszyfrowany.pdf", pages: 40 },
+    request,
+    new AbortController().signal,
+    [],
+    async () => "",
+    synthesize,
+  );
+  expect(request).toHaveBeenCalledOnce();
+  expect(synthesize).not.toHaveBeenCalled();
+  expect(result.document.pages).toBe(40);
 });

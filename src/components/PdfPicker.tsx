@@ -5,6 +5,7 @@ import type { Analysis } from "../../shared/analysis";
 import { Results } from "./Results";
 import { History } from "./History";
 import {
+  browserStorage,
   clearHistory,
   loadHistory,
   removeFromHistory,
@@ -41,6 +42,8 @@ export function FileInfo({
   );
 }
 
+const storage = browserStorage();
+
 export function PdfPicker() {
   const input = useRef<HTMLInputElement>(null);
   const choose = useRef<HTMLButtonElement>(null);
@@ -49,7 +52,7 @@ export function PdfPicker() {
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
   const [result, setResult] = useState<Analysis>();
-  const [history, setHistory] = useState(() => loadHistory(localStorage));
+  const [history, setHistory] = useState(() => loadHistory(storage));
   async function run() {
     if (!selection || busy) return;
     setBusy(true);
@@ -57,8 +60,8 @@ export function PdfPicker() {
     try {
       const analysis = await analyzePdf(selection);
       setResult(analysis);
-      saveToHistory(localStorage, analysis);
-      setHistory(loadHistory(localStorage));
+      saveToHistory(storage, analysis);
+      setHistory(loadHistory(storage));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Błąd analizy.");
     } finally {
@@ -209,11 +212,11 @@ export function PdfPicker() {
           setResult(entry.result);
         }}
         onRemove={(id) => {
-          removeFromHistory(localStorage, id);
-          setHistory(loadHistory(localStorage));
+          removeFromHistory(storage, id);
+          setHistory(loadHistory(storage));
         }}
         onClear={() => {
-          clearHistory(localStorage);
+          clearHistory(storage);
           setHistory([]);
         }}
       />

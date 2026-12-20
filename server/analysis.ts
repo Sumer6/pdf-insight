@@ -226,10 +226,11 @@ export async function analyze(
   attempts: Attempt[],
   readPage: ReadPage,
   scans: Scan[] = [],
+  maxAttempts = 2,
 ) {
   let retry: false | Issue = false;
   const started = performance.now();
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     // The request deadline is 28 s and an analysis takes 13-23 s, so a retry
     // only makes sense after a fast failure.
     if (attempt > 0 && performance.now() - started > maxRetryStartMs) break;

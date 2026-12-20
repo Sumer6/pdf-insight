@@ -12,7 +12,13 @@ import {
 } from "../shared/upload.ts";
 import { z } from "zod";
 import { analyze, ApiError, type Generate, type Attempt } from "./analysis.ts";
-import { analyzeLong, longDocumentPages, type Synthesize } from "./chunking.ts";
+import {
+  analyzeLong,
+  callsForLongDocument,
+  longDocumentPages,
+  maxPages,
+  type Synthesize,
+} from "./chunking.ts";
 
 const scanSchema = z.array(
   z.strictObject({ page: z.int().positive(), text: z.string().trim().min(1) }),
@@ -122,11 +128,6 @@ export function analysisRouter(
     calls++;
     return request(pdf, retry, signal, recordUsage, scans);
   };
-  const limitedSynthesize: Synthesize = (parts, language, signal) => {
-    checkAllowance(1);
-    calls++;
-    return synthesize(parts, language, signal);
-  };
   router.use((req, res, next) => {
     const origin = req.get("Origin");
     const local =
@@ -215,23 +216,27 @@ export function analysisRouter(
         metrics.inspectMs = Math.round(performance.now() - start);
       });
       try {
+        if (metadata.pages > maxPages)
+          throw new ApiError(413, "Dokument przekracza limit 100 stron.");
         for (const scan of scans) {
           signal.throwIfAborted();
           if (scan.page > metadata.pages || (await readPage(scan.page)))
             throw new ApiError(400, "Nieprawidłowy numer strony skanu.");
         }
         if (metadata.pages > longDocumentPages && !scans.length) {
-          // One call per 10-page part plus one to combine the summaries.
-          checkAllowance(Math.ceil(metadata.pages / 10) + 1);
+          // Reserve every call up front so parallel requests cannot waste them.
+          const needed = callsForLongDocument(metadata.pages);
+          checkAllowance(needed);
+          calls += needed;
           res.json(
             await analyzeLong(
               pdf,
               metadata,
-              limited,
+              request,
               signal,
               metrics.attempts,
               readPage,
-              limitedSynthesize,
+              synthesize,
             ),
           );
         } else
