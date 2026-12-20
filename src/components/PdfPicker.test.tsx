@@ -1,7 +1,53 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { FileInfo } from "./PdfPicker";
-import { PageNotice } from "./Results";
+import { PageNotice, Amounts } from "./Results";
+
+it("identifies a price missing from the list without implying PDF verification", () => {
+  const html = renderToStaticMarkup(
+    <Amounts
+      amounts={[]}
+      unlistedAmounts={[{ value: 7150, currency: "EUR" }]}
+    />,
+  );
+  expect(html).toContain("Tylko w opisie AI");
+  expect(html).toContain("7\u00a0150 EUR");
+  expect(html).toContain("w oryginale");
+  expect(html).not.toContain("Brak danych");
+  expect(html).not.toContain("Strona");
+});
+
+it("distinguishes confirmed numbers, scans and omissions without claiming the list is empty", () => {
+  const html = renderToStaticMarkup(
+    <Amounts
+      amounts={[
+        {
+          page: 1,
+          context: "Cena",
+          currency: "EUR",
+          value: 2500,
+          verifiedInText: true,
+        },
+        {
+          page: 2,
+          context: "Dopłata",
+          currency: "EUR",
+          value: 40,
+          verifiedInText: false,
+        },
+      ]}
+      omittedAmounts={[{ page: 3, count: 2 }]}
+    />,
+  );
+  expect(html).toContain("Do sprawdzenia");
+  expect(html).toContain("Pominięte pozycje");
+  expect(html).toContain("2\u00a0500");
+  expect(html).toContain("Dopłata");
+  const empty = renderToStaticMarkup(
+    <Amounts amounts={[]} omittedAmounts={[{ page: 3, count: 1 }]} />,
+  );
+  expect(empty).not.toContain("Brak danych");
+});
 
 it.each([
   [1, "1 strona"],

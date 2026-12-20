@@ -10,7 +10,9 @@ async function openPdf(file: File) {
     import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
   ]);
   pdf.GlobalWorkerOptions.workerSrc = worker.default;
-  return readPdf(file, pdf.getDocument);
+  return readPdf(file, pdf.getDocument, async () =>
+    (await import("../lib/ocr")).startOcr(),
+  );
 }
 
 export function FileInfo({
@@ -153,7 +155,7 @@ export function PdfPicker() {
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
-      <div role="status">
+      <div role="status" className="sr-only">
         {busy &&
           (selection ? "Trwa analiza dokumentu…" : "Trwa odczytywanie tekstu…")}
       </div>
@@ -187,8 +189,8 @@ export function PdfPicker() {
           <path d="m9 12 2 2 4-4" />
         </svg>
         <p id="pdf-privacy">
-          Odczyt lokalny. Przesłanie dokumentu przez nasz serwer do OpenAI
-          następuje wyłącznie po uruchomieniu analizy AI.
+          Odczyt odbywa się lokalnie. Po uruchomieniu analizy nasz serwer
+          przesyła PDF i tekst rozpoznany na skanach do OpenAI.
         </p>
       </div>
     </section>

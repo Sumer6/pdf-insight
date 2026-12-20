@@ -70,3 +70,52 @@ describe("analysis contract", () => {
     ).toBe(false);
   });
 });
+it("rejects amounts referring to nonexistent pages", () => {
+  expect(
+    analysisSchema.safeParse({
+      ...result,
+      amounts: [
+        {
+          value: 12,
+          currency: "EUR",
+          context: "Fee",
+          page: result.document.pages + 1,
+          verifiedInText: true,
+        },
+      ],
+    }).success,
+  ).toBe(false);
+});
+it("keeps narrative-only prices separate from sourced amounts", () => {
+  const mention = { value: 718, currency: "GBP" };
+  const data = { ...result, unlistedAmounts: [mention] };
+  expect(analysisSchema.parse(data)).toEqual(data);
+  for (const patch of [
+    { currency: "ZZZ" },
+    { page: 1 },
+    { verifiedInText: true },
+  ]) {
+    expect(
+      analysisSchema.safeParse({
+        ...result,
+        unlistedAmounts: [{ ...mention, ...patch }],
+      }).success,
+    ).toBe(false);
+  }
+});
+it("accepts a warning count per page but no rejected raw amounts in JSON", () => {
+  expect(
+    analysisSchema.safeParse({
+      ...result,
+      omittedAmounts: [{ page: 2, count: 3 }],
+    }).success,
+  ).toBe(true);
+  for (const item of [
+    { page: 3, count: 1 },
+    { page: 1, count: 0 },
+    { page: 1, count: 1, value: 20 },
+  ])
+    expect(
+      analysisSchema.safeParse({ ...result, omittedAmounts: [item] }).success,
+    ).toBe(false);
+});

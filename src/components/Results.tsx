@@ -3,6 +3,109 @@ import type { Analysis } from "../../shared/analysis";
 
 type Props = { result: Analysis; onReset: () => void };
 
+const moneyFormat = new Intl.NumberFormat("pl-PL", {
+  useGrouping: "always",
+  maximumFractionDigits: 20,
+});
+
+function AmountRows({ items }: { items: Analysis["amounts"] }) {
+  return items.map(
+    (
+      {
+        value,
+        currency,
+        context,
+        page,
+        sourcePageMismatch,
+        verifiedInText,
+        ocrMatch,
+      },
+      index,
+    ) => (
+      <div className="row" key={index}>
+        <strong>
+          {moneyFormat.format(value)} {currency}
+        </strong>
+        <div>
+          {context}
+          {page && (
+            <div className="source">
+              Strona {page}
+              {sourcePageMismatch &&
+                " · Kwotę znaleziono na innej stronie niż wskazał model. Sprawdź opis."}
+              {verifiedInText === false &&
+                (ocrMatch === true
+                  ? " · Kwota zgodna z OCR. Sprawdź skan."
+                  : ocrMatch === false
+                    ? " · OCR nie potwierdził kwoty. Sprawdź skan."
+                    : " · Odczyt z obrazu. Sprawdź w oryginale.")}
+            </div>
+          )}
+        </div>
+      </div>
+    ),
+  );
+}
+
+export function Amounts({
+  amounts,
+  omittedAmounts = [],
+  unlistedAmounts = [],
+}: Pick<Analysis, "amounts" | "omittedAmounts" | "unlistedAmounts">) {
+  const needsReview = (item: Analysis["amounts"][number]) =>
+    item.verifiedInText === false || item.sourcePageMismatch;
+  const matched = amounts.filter((item) => !needsReview(item));
+  const review = amounts.filter(needsReview);
+  return (
+    <>
+      <h2>Kwoty</h2>
+      {!amounts.length && !omittedAmounts.length && !unlistedAmounts.length && (
+        <p>Brak danych</p>
+      )}
+      {unlistedAmounts.length > 0 && (
+        <div className="notice">
+          <strong>Tylko w opisie AI</strong>
+          <div>
+            {unlistedAmounts
+              .map(
+                ({ value, currency }) =>
+                  `${moneyFormat.format(value)} ${currency}`,
+              )
+              .join(" · ")}
+          </div>
+          Brak wskazania strony. Sprawdź w oryginale.
+        </div>
+      )}
+      {omittedAmounts.length > 0 && (
+        <div className="notice">
+          <strong>
+            Pominięte pozycje:{" "}
+            {omittedAmounts.reduce((sum, item) => sum + item.count, 0)}
+          </strong>
+          <div>
+            Nie udało się potwierdzić tych kwot w dokumencie. Sprawdź strony
+            wskazane przez model:{" "}
+            {omittedAmounts.map((item) => item.page).join(", ")}.
+          </div>
+        </div>
+      )}
+      <AmountRows items={matched.slice(0, 6)} />
+      {matched.length > 6 && (
+        <details className="more-amounts">
+          <summary>Pozostałe kwoty ({matched.length - 6})</summary>
+          <AmountRows items={matched.slice(6)} />
+        </details>
+      )}
+      {review.length > 0 && (
+        <>
+          <h3>Do sprawdzenia ({review.length})</h3>
+          <AmountRows items={review} />
+        </>
+      )}
+    </>
+  );
+}
+
 export function PageNotice({ pages }: { pages: number[] }) {
   if (!pages.length) return null;
   return (
@@ -81,17 +184,11 @@ export function Results({ result, onReset }: Props) {
         </ul>
       </section>
       <section>
-        <h2>Kwoty</h2>
-        {amounts.length === 0 && <p>Brak danych</p>}
-        {amounts.map(({ value, currency, context }, i) => (
-          <div className="row" key={i}>
-            <strong>
-              {value.toLocaleString("pl-PL", { maximumFractionDigits: 20 })}{" "}
-              {currency}
-            </strong>
-            <div>{context}</div>
-          </div>
-        ))}
+        <Amounts
+          amounts={amounts}
+          omittedAmounts={result.omittedAmounts}
+          unlistedAmounts={result.unlistedAmounts}
+        />
         <h2>Daty</h2>
         {dates.length === 0 && <p>Brak danych</p>}
         {dates.map(({ date, context }, i) => (

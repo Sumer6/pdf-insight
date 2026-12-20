@@ -1,9 +1,54 @@
+import { pageText } from "../shared/pageText.ts";
 import express from "express";
 import OpenAI from "openai";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { metadataSchema } from "../shared/analysis.ts";
-import { maxBytes, pdfSignature } from "../shared/upload.ts";
-import { analyze, ApiError, type Generate } from "./analysis.ts";
+import {
+  maxBytes,
+  pdfSignature,
+  maxOcrBytes,
+  type Scan,
+} from "../shared/upload.ts";
+import { z } from "zod";
+import { analyze, ApiError, type Generate, type Attempt } from "./analysis.ts";
+
+const scanSchema = z.array(
+  z.strictObject({ page: z.int().positive(), text: z.string().trim().min(1) }),
+);
+async function unpack(
+  body: Buffer,
+  contentType: string,
+): Promise<{ pdf: Buffer; scans: Scan[] }> {
+  if (!Buffer.isBuffer(body)) throw new ApiError(400, "Brak dokumentu.");
+  if (body.length <= maxBytes && contentType.startsWith("application/pdf"))
+    return { pdf: body, scans: [] };
+  if (contentType.startsWith("application/pdf"))
+    throw new ApiError(413, "Plik przekracza limit 10 MB.");
+  try {
+    const form = await new Response(new Uint8Array(body), {
+      headers: { "Content-Type": contentType },
+    }).formData();
+    const file = form.get("pdf");
+    const raw = form.get("ocr");
+    if (
+      !(file instanceof File) ||
+      file.type !== "application/pdf" ||
+      typeof raw !== "string" ||
+      Buffer.byteLength(raw) > maxOcrBytes ||
+      Array.from(form.keys()).length !== 2
+    )
+      throw new Error();
+    if (file.size > maxBytes)
+      throw new ApiError(413, "Plik przekracza limit 10 MB.");
+    const scans = scanSchema.parse(JSON.parse(raw));
+    if (new Set(scans.map((s) => s.page)).size !== scans.length)
+      throw new Error();
+    return { pdf: Buffer.from(await file.arrayBuffer()), scans };
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(400, "Nieprawidłowe dane skanu.");
+  }
+}
 
 async function inspect(data: Buffer, name: string) {
   if (!Buffer.isBuffer(data) || data.subarray(0, 5).toString() !== pdfSignature)
@@ -11,29 +56,50 @@ async function inspect(data: Buffer, name: string) {
   const task = getDocument({ data: new Uint8Array(data), stopAtErrors: true });
   try {
     const pdf = await task.promise;
-    return metadataSchema.parse({
+    const metadata = metadataSchema.parse({
       fileName: decodeURIComponent(name),
       pages: pdf.numPages,
     });
+    async function readPage(n: number) {
+      const page = await pdf.getPage(n);
+      try {
+        const content = await page.getTextContent();
+        const text = pageText(content.items);
+        return text;
+      } finally {
+        page.cleanup();
+      }
+    }
+    return { metadata, readPage, close: () => task.destroy() };
   } catch (error) {
+    await task.destroy();
     throw new ApiError(
       400,
       "Sprawdź nazwę pliku, poprawność PDF i zabezpieczenie hasłem.",
       { cause: error },
     );
-  } finally {
-    await task.destroy();
   }
 }
 
-export function analysisRouter(request: Generate, dailyLimit: number) {
+export type Report = (metrics: {
+  event: "analysis";
+  status: number;
+  totalMs: number;
+  inspectMs: number;
+  attempts: Attempt[];
+}) => void;
+export function analysisRouter(
+  request: Generate,
+  dailyLimit: number,
+  report: Report,
+) {
   const router = express.Router();
   let active = 0,
     calls = 0,
     day = 0,
     minute = 0;
   const clients = new Map<string, number>();
-  const limited: Generate = (pdf, retry, signal) => {
+  const limited: Generate = (pdf, retry, signal, recordUsage, scans) => {
     const today = Math.floor(Date.now() / 86400000);
     if (day !== today) {
       calls = 0;
@@ -47,7 +113,7 @@ export function analysisRouter(request: Generate, dailyLimit: number) {
         "Dzienny limit analiz został wyczerpany. Spróbuj po północy czasu UTC.",
       );
     calls++;
-    return request(pdf, retry, signal);
+    return request(pdf, retry, signal, recordUsage, scans);
   };
   router.use((req, res, next) => {
     const origin = req.get("Origin");
@@ -72,7 +138,7 @@ export function analysisRouter(request: Generate, dailyLimit: number) {
   router.post(
     "/",
     (req, res, next) => {
-      if (!req.is("application/pdf"))
+      if (!req.is(["application/pdf", "multipart/form-data"]))
         throw new ApiError(415, "Wymagany jest plik PDF.");
       const now = Math.floor(Date.now() / 60000);
       if (minute !== now) {
@@ -93,12 +159,28 @@ export function analysisRouter(request: Generate, dailyLimit: number) {
         );
       clients.set(ip, count + 1);
       active++;
+      const start = performance.now();
+      const metrics = {
+        event: "analysis" as const,
+        status: 0,
+        totalMs: 0,
+        inspectMs: 0,
+        attempts: [] as Attempt[],
+      };
+      res.locals.metrics = metrics;
       res.once("close", () => {
         active--;
+        metrics.totalMs = Math.round(performance.now() - start);
+        metrics.status = res.writableFinished ? res.statusCode : 499;
+        report(metrics);
       });
       next();
     },
-    express.raw({ type: "application/pdf", limit: maxBytes, inflate: false }),
+    express.raw({
+      type: ["application/pdf", "multipart/form-data"],
+      limit: maxBytes + maxOcrBytes + 4096,
+      inflate: false,
+    }),
     async (req, res) => {
       const controller = new AbortController();
       res.once("close", () => controller.abort());
@@ -106,8 +188,38 @@ export function analysisRouter(request: Generate, dailyLimit: number) {
         controller.signal,
         AbortSignal.timeout(28000),
       ]);
-      const metadata = await inspect(req.body, req.get("X-File-Name") ?? "");
-      res.json(await analyze(req.body, metadata, limited, signal));
+      const metrics: Parameters<Report>[0] = res.locals.metrics;
+      const start = performance.now();
+      const { pdf, scans } = await unpack(
+        req.body,
+        req.get("content-type") ?? "",
+      );
+      const { metadata, readPage, close } = await inspect(
+        pdf,
+        req.get("X-File-Name") ?? "",
+      ).finally(() => {
+        metrics.inspectMs = Math.round(performance.now() - start);
+      });
+      try {
+        for (const scan of scans) {
+          signal.throwIfAborted();
+          if (scan.page > metadata.pages || (await readPage(scan.page)))
+            throw new ApiError(400, "Nieprawidłowy numer strony skanu.");
+        }
+        res.json(
+          await analyze(
+            pdf,
+            metadata,
+            limited,
+            signal,
+            metrics.attempts,
+            readPage,
+            scans,
+          ),
+        );
+      } finally {
+        await close();
+      }
     },
   );
   return router;

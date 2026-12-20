@@ -38,6 +38,10 @@ const fields = {
   amounts: z.array(
     z.strictObject({
       value: z.number(),
+      page: z.int().positive().optional(),
+      verifiedInText: z.boolean().optional(),
+      ocrMatch: z.boolean().optional(),
+      sourcePageMismatch: z.literal(true).optional(),
       currency: z.string().refine((code) => currencies.has(code)),
       context: text,
     }),
@@ -66,12 +70,56 @@ function validSummary({
 export const modelAnalysisSchema = z
   .strictObject({ document: documentInfo, ...fields })
   .refine(validSummary);
+export const extractionSchema = z
+  .strictObject({
+    document: documentInfo,
+    // Let the model extract facts before summarizing them.
+    amounts: z.array(
+      fields.amounts.element
+        .omit({
+          value: true,
+          verifiedInText: true,
+          sourcePageMismatch: true,
+          ocrMatch: true,
+        })
+        .extend({ printed: text, page: z.int().positive() }),
+    ),
+    dates: fields.dates,
+    entities: z.strictObject({
+      people: fields.entities.shape.people,
+      organizationCandidates: z.array(
+        z.strictObject({
+          name: text,
+          kind: z.enum(["organization", "product_or_service", "unclear"]),
+        }),
+      ),
+    }),
+    keyPoints: fields.keyPoints,
+    summary: fields.summary,
+    keywords: fields.keywords,
+  })
+  .refine(validSummary);
 export const analysisSchema = z
   .strictObject({
     document: documentInfo.extend(metadataSchema.shape),
     unreadablePages: z.array(z.int().positive()).optional(),
+    unlistedAmounts: z
+      .array(fields.amounts.element.pick({ value: true, currency: true }))
+      .optional(),
+    omittedAmounts: z
+      .array(
+        z.strictObject({ page: z.int().positive(), count: z.int().positive() }),
+      )
+      .optional(),
     ...fields,
   })
+  .refine(({ document, amounts }) =>
+    amounts.every((a) => a.page === undefined || a.page <= document.pages),
+  )
+  .refine(
+    ({ document, omittedAmounts }) =>
+      omittedAmounts?.every((item) => item.page <= document.pages) ?? true,
+  )
   .refine(
     ({ document, unreadablePages }) =>
       !unreadablePages ||
@@ -80,6 +128,9 @@ export const analysisSchema = z
   .refine(validSummary);
 
 export type Analysis = z.infer<typeof analysisSchema>;
+export type ExtractedAmount = z.infer<
+  typeof extractionSchema
+>["amounts"][number];
 export type PdfMetadata = z.infer<typeof metadataSchema>;
 
 export function assembleAnalysis(

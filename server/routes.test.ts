@@ -1,3 +1,4 @@
+import OpenAI from "openai";
 import { once } from "node:events";
 import { expect, test, vi, onTestFinished } from "vitest";
 import { createApp } from "./app.ts";
@@ -35,7 +36,7 @@ const valid = JSON.stringify({
     document: { type: "inne", title: null, date: null, language: "pl" },
     summary: "Ala ma kota. Kot ma dom. Dom jest duży.",
     keyPoints: ["Ala", "Kot", "Dom"],
-    entities: { people: [], organizations: [] },
+    entities: { people: [], organizationCandidates: [] },
     amounts: [],
     dates: [],
     keywords: [],
@@ -43,7 +44,8 @@ const valid = JSON.stringify({
 });
 async function setup(limit = 10) {
   const generate = vi.fn<Generate>().mockResolvedValue(valid);
-  const server = createApp(generate, limit).listen(0, "127.0.0.1");
+  const report = vi.fn();
+  const server = createApp(generate, limit, report).listen(0, "127.0.0.1");
   onTestFinished(async () => {
     await server[Symbol.asyncDispose]();
   });
@@ -65,8 +67,38 @@ async function setup(limit = 10) {
         ...headers,
       },
     });
-  return { post, generate, url };
+  return { post, generate, url, report };
 }
+test.each([
+  ["private text", "invalid_json"],
+  ["{}", "invalid_schema"],
+])("records only safe timings for retry %#", async (raw, reason) => {
+  const { generate, post, report } = await setup();
+  generate.mockResolvedValueOnce(raw);
+  expect((await post()).status).toBe(200);
+  expect(report).toHaveBeenCalledExactlyOnceWith({
+    event: "analysis",
+    status: 200,
+    totalMs: expect.any(Number),
+    inspectMs: expect.any(Number),
+    attempts: [
+      { ms: expect.any(Number), outcome: reason },
+      { ms: expect.any(Number), outcome: "success" },
+    ],
+  });
+});
+test("records a timeout without exposing the exception or retrying", async () => {
+  const { generate, post, report } = await setup();
+  generate.mockRejectedValue(new DOMException("private text", "TimeoutError"));
+  expect((await post()).status).toBe(504);
+  expect(report).toHaveBeenCalledExactlyOnceWith({
+    event: "analysis",
+    status: 504,
+    totalMs: expect.any(Number),
+    inspectMs: expect.any(Number),
+    attempts: [{ ms: expect.any(Number), outcome: "timeout" }],
+  });
+});
 test("strict output and trusted PDF metadata", async () => {
   const { post, generate } = await setup();
   const res = await post();
@@ -110,7 +142,10 @@ test("retries malformed JSON once", async () => {
   const { post, generate } = await setup();
   generate.mockResolvedValueOnce("{");
   expect((await post()).status).toBe(200);
-  expect(generate.mock.calls.map((call) => call[1])).toEqual([false, true]);
+  expect(generate.mock.calls.map((call) => call[1])).toEqual([
+    false,
+    { reason: "invalid_json" },
+  ]);
 });
 test("stops after two invalid outputs", async () => {
   const { post, generate } = await setup();
@@ -147,9 +182,22 @@ test("retry cannot bypass the daily allowance", async () => {
   expect(generate).toHaveBeenCalledTimes(1);
 });
 test("zero allowance disables generation", async () => {
-  const { post, generate } = await setup(0);
+  const { post, generate, report } = await setup(0);
   expect((await post()).status).toBe(503);
   expect(generate).not.toHaveBeenCalled();
+  expect(report).toHaveBeenCalledWith(
+    expect.objectContaining({ attempts: [] }),
+  );
+});
+test("records SDK timeout separately from the overall deadline", async () => {
+  const { generate, post, report } = await setup();
+  generate.mockRejectedValue(new OpenAI.APIConnectionTimeoutError());
+  expect((await post()).status).toBe(504);
+  expect(report).toHaveBeenCalledWith(
+    expect.objectContaining({
+      attempts: [{ ms: expect.any(Number), outcome: "sdk_timeout" }],
+    }),
+  );
 });
 test.each([
   [new DOMException("private", "TimeoutError"), 504],
@@ -174,4 +222,95 @@ test("returns only unreadable pages reported by AI within the PDF range", async 
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({ unreadablePages: [2] });
   expect(generate).toHaveBeenCalledTimes(2);
+});
+test("converts printed amounts and flags pages without text", async () => {
+  const { post, generate } = await setup();
+  const output = JSON.parse(valid);
+  output.result.amounts = [
+    { printed: "45 670,00", page: 1, currency: "PLN", context: "Opłata" },
+  ];
+  generate.mockResolvedValue(JSON.stringify(output));
+  const response = await post();
+  expect(await response.json()).toMatchObject({
+    amounts: [
+      {
+        value: 45670,
+        currency: "PLN",
+        context: "Opłata",
+        page: 1,
+        verifiedInText: false,
+      },
+    ],
+  });
+});
+test("a local amount problem preserves other fields even at the last available call", async () => {
+  const { post, generate } = await setup(1);
+  const output = JSON.parse(valid);
+  output.result.amounts = [
+    { printed: "97%", page: 1, currency: "EUR", context: "Uptime" },
+  ];
+  generate.mockResolvedValue(JSON.stringify(output));
+  const response = await post();
+  expect(response.status).toBe(200);
+  const data = await response.json();
+  expect(data).toMatchObject({
+    amounts: [],
+    omittedAmounts: [{ page: 1, count: 1 }],
+    summary: output.result.summary,
+  });
+  expect(JSON.stringify(data)).not.toContain("97%");
+  expect(generate).toHaveBeenCalledTimes(1);
+});
+
+function scanUpload(page: number) {
+  const form = new FormData();
+  form.append(
+    "pdf",
+    new Blob([blankPdf()], { type: "application/pdf" }),
+    "test.pdf",
+  );
+  form.append("ocr", JSON.stringify([{ page, text: "Oferta 123,45 EUR" }]));
+  return form;
+}
+test("checks scan matches separately from the text layer and flags conflicts", async () => {
+  const { url, generate } = await setup();
+  const output = JSON.parse(valid);
+  output.result.amounts = ["123,45", "100"].map((printed) => ({
+    printed,
+    currency: "EUR",
+    context: "Oferta",
+    page: 1,
+  }));
+  generate.mockResolvedValue(JSON.stringify(output));
+  const response = await fetch(url, {
+    method: "POST",
+    body: scanUpload(1),
+    headers: { "X-File-Name": "test.pdf" },
+  });
+  expect(response.status).toBe(200);
+  expect((await response.json()).amounts).toEqual([
+    expect.objectContaining({
+      value: 123.45,
+      verifiedInText: false,
+      ocrMatch: true,
+    }),
+    expect.objectContaining({
+      value: 100,
+      verifiedInText: false,
+      ocrMatch: false,
+    }),
+  ]);
+  expect(generate.mock.calls[0][4]).toEqual([
+    { page: 1, text: "Oferta 123,45 EUR" },
+  ]);
+});
+test("rejects OCR outside the PDF before calling the model", async () => {
+  const { url, generate } = await setup();
+  const response = await fetch(url, {
+    method: "POST",
+    body: scanUpload(2),
+    headers: { "X-File-Name": "test.pdf" },
+  });
+  expect(response.status).toBe(400);
+  expect(generate).not.toHaveBeenCalled();
 });

@@ -2,7 +2,38 @@
 
 ## Limity i zabezpieczenia
 
-Przeglądarka odczytuje tekst lokalnie. Po uruchomieniu analizy AI backend przekazuje do OpenAI cały PDF. Aplikacja nie ogranicza liczby stron. Bardzo długie dokumenty mogą przekroczyć limit kontekstu modelu lub czas oczekiwania na odpowiedź.
+### Odczyt skanów
+
+PDF.js odczytuje tekst w przeglądarce. Przy pierwszej stronie bez tekstu aplikacja ładuje Tesseract.js, silnik WebAssembly i polski model językowy z własnego hostingu. OCR działa lokalnie i obejmuje wyłącznie strony bez tekstu. Może więc pominąć skan na stronie zawierającej np. tekstową stopkę.
+
+Przeglądarka przeznacza na dodatkowy odczyt do 8 sekund na dokument i przesyła maksymalnie 128 000 bajtów danych OCR. Jeśli odczyt się nie powiedzie lub zabraknie czasu, nadal można przeanalizować pełny PDF. Po kliknięciu przycisku analizy serwer otrzymuje PDF i dostępne transkrypcje z numerami stron. Przekazuje je razem do OpenAI. Tekst OCR zwiększa liczbę tokenów wejściowych. Sama obsługa skanów nie wymaga dodatkowego wywołania AI.
+
+Model ma porównać tekst OCR z obrazem strony, wyodrębnić fakty, uwzględnić chronologię zmian i sprawdzić zgodność podsumowania z danymi. OCR i model mogą popełnić ten sam błąd. Warto sprawdzić daty, nazwy własne i kwoty na oryginalnym skanie.
+
+### Kontrola kwot
+
+Model podaje oryginalny zapis liczby, walutę, kontekst i numer strony PDF. Serwer odczytuje liczby z typowymi separatorami tysięcy i części dziesiętnych. Porównuje wartość i walutę z tekstem strony. W tabeli z jedną walutą może rozpoznać ją na podstawie nagłówka. Pomija procenty. Pojedyncza rozbieżność nie powoduje ponownego wysłania dokumentu.
+
+| Pole w JSON | Jak odczytać wynik |
+| --- | --- |
+| `amounts[].page` i `verifiedInText: true` | Na tej stronie znaleziono pasującą liczbę i oznaczenie waluty. Sprawdź kontekst, np. czy chodzi o cenę netto czy brutto. |
+| `sourcePageMismatch: true` | Na stronie podanej przez AI brakowało liczby. Dokładnie jedna inna strona zawierała pasującą kwotę. Pole `page` wskazuje tę drugą stronę. |
+| `verifiedInText: false` | Strona nie ma warstwy tekstowej. Kwotę odczytaną przez model z obrazu trzeba sprawdzić w oryginale. |
+| `ocrMatch` | Dla kwoty ze skanu serwer sprawdza, czy odnalazł wartość i walutę w tekście OCR tej strony. Brak pola oznacza brak takiego porównania. |
+| `omittedAmounts` | Liczba pominiętych pozycji według stron wskazanych przez model. Obejmuje m.in. niejednoznaczne zapisy i pozycje ze stron zgłoszonych jako nieczytelne. |
+| `unlistedAmounts` | Kwoty z walutą wymienione w podsumowaniu lub punktach, dla których model nie podał osobnej pozycji ze źródłem. Pozostają poza listą `amounts`. |
+
+Kontrola nie potwierdza znaczenia kwoty ani kompletności listy. Przy nietypowym układzie tabel lub niejednoznacznej walucie może pominąć poprawną wartość. Model może również błędnie odczytać skan lub pomylić nazwę produktu z organizacją.
+
+### Diagnostyka czasu analizy
+
+Backend wypisuje na standardowe wyjście jeden wpis JSON po zakończeniu przyjętego żądania. Pole `totalMs` obejmuje odbiór pliku i przetwarzanie na serwerze, `inspectMs` mierzy kontrolę PDF, a `attempts` zawiera czas i wynik każdej próby analizy. Pusta lista oznacza brak próby. Wpis nie zawiera nazwy ani treści dokumentu, odpowiedzi modelu czy klucza API.
+
+Wyniki `invalid_json`, `invalid_schema` i `invalid_page` wskazują powód ewentualnego ponowienia. `sdk_timeout` oznacza przekroczenie czasu pojedynczego wywołania SDK, a `deadline` wyczerpanie wspólnego czasu na sprawdzenie pliku i analizę. Czas widziany przez użytkownika obejmuje dodatkowo odczyt lokalny, komunikację i wyświetlenie wyniku.
+
+### Ograniczenia plików i ruchu
+
+Aplikacja nie ogranicza liczby stron. Bardzo długie dokumenty mogą przekroczyć limit kontekstu modelu lub czas oczekiwania na odpowiedź.
 
 | Ograniczenie | Zachowanie aplikacji |
 | --- | --- |

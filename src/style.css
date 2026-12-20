@@ -214,6 +214,12 @@ summary {
 details {
   margin-bottom: 1.25rem;
 }
+.more-amounts {
+  margin-top: 0.875rem;
+}
+.more-amounts summary {
+  color: #392bab;
+}
 pre {
   background: #192342;
   color: white;
@@ -234,4 +240,18 @@ pre {
     padding: 0.75rem 0.5rem;
     font-size: 0.875rem;
   }
+}
+.sr-only[role="status"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.source {
+  font-size: 0.875rem;
+  color: #515b73;
+  margin-top: 0.25rem;
 }
