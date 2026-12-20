@@ -46,6 +46,15 @@ describe("analysis contract", () => {
       }).success,
     ).toBe(true);
   });
+  it("counts a sentence ending with a date abbreviation as a full sentence", () => {
+    expect(
+      analysisSchema.safeParse({
+        ...result,
+        summary:
+          "Umowę zawarto 12.03.2026 r. między Alfa S.A. i Beta sp. z o.o. Stawka rośnie od 01.04.2027 r. Strony podpisały aneks.",
+      }).success,
+    ).toBe(true);
+  });
   it.each([
     { keywords: undefined },
     { summary: "Jedno zdanie." },
