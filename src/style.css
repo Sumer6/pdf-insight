@@ -123,3 +123,115 @@ button:disabled {
 [role="status"] {
   margin: 1rem 0;
 }
+[role="status"]:empty {
+  margin: 0;
+}
+.selected {
+  padding: 1.5rem 1rem;
+  border: 1px solid #dcdaf4;
+}
+.secondary {
+  background: #eeecff;
+  color: #392bab;
+}
+.secondary:hover {
+  background: #e0ddff;
+}
+.analyze {
+  width: 100%;
+  margin-top: 1rem;
+}
+.notice {
+  border-left: 3px solid #ce8a11;
+  background: #fffaee;
+  padding: 0.75rem 1rem;
+  color: #704513;
+  font-size: 0.925rem;
+}
+.results {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.results section > :first-child {
+  margin-top: 0;
+}
+.results section > :last-child {
+  margin-bottom: 0;
+}
+.results h3 {
+  margin: 1.5rem 0 0.4rem;
+  font-size: 1.1rem;
+}
+.title {
+  font-size: clamp(1.35rem, 4vw, 1.75rem);
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+  margin: 0.5rem 0;
+}
+.eyebrow {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #5041cb;
+  font-size: 0.825rem;
+}
+.meta {
+  font-size: 0.875rem;
+  border-bottom: 1px solid #e1e4ee;
+  padding-bottom: 1rem;
+}
+.results ul {
+  padding-left: 1.25rem;
+}
+.results li {
+  margin: 0.5rem 0;
+}
+.results li::marker {
+  color: #5041cb;
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) 2fr;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #e1e4ee;
+}
+.row strong {
+  font-variant-numeric: tabular-nums;
+  color: #392bab;
+}
+.actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.625rem;
+  flex-wrap: wrap;
+}
+summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+details {
+  margin-bottom: 1.25rem;
+}
+pre {
+  background: #192342;
+  color: white;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  max-height: 24rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 36rem) {
+  .row {
+    grid-template-columns: 1fr;
+    gap: 0.25rem;
+  }
+  .actions button {
+    flex: 1;
+    padding: 0.75rem 0.5rem;
+    font-size: 0.875rem;
+  }
+}

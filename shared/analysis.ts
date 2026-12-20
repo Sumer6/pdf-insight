@@ -69,8 +69,14 @@ export const modelAnalysisSchema = z
 export const analysisSchema = z
   .strictObject({
     document: documentInfo.extend(metadataSchema.shape),
+    unreadablePages: z.array(z.int().positive()).optional(),
     ...fields,
   })
+  .refine(
+    ({ document, unreadablePages }) =>
+      !unreadablePages ||
+      unreadablePages.every((page) => page <= document.pages),
+  )
   .refine(validSummary);
 
 export type Analysis = z.infer<typeof analysisSchema>;

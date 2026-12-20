@@ -1,5 +1,8 @@
 import { useRef, useState } from "react";
 import { PdfError, readPdf, type PdfSelection } from "../lib/pdf";
+import { analyzePdf } from "../api/analyze";
+import type { Analysis } from "../../shared/analysis";
+import { Results } from "./Results";
 
 async function openPdf(file: File) {
   const [pdf, worker] = await Promise.all([
@@ -10,12 +13,47 @@ async function openPdf(file: File) {
   return readPdf(file, pdf.getDocument);
 }
 
+export function FileInfo({
+  metadata,
+  size,
+}: {
+  metadata: PdfSelection["metadata"];
+  size: number;
+}) {
+  const form = new Intl.PluralRules("pl").select(metadata.pages);
+  const unit = form === "one" ? "strona" : form === "few" ? "strony" : "stron";
+  const bytes = size >= 1_000_000 ? size / 1_000_000 : size / 1000;
+  const amount = bytes.toLocaleString("pl-PL", { maximumFractionDigits: 2 });
+  return (
+    <>
+      <h2>{metadata.fileName}</h2>
+      <p>
+        {metadata.pages} {unit} · {amount} {size >= 1_000_000 ? "MB" : "kB"}
+      </p>
+    </>
+  );
+}
+
 export function PdfPicker() {
   const input = useRef<HTMLInputElement>(null);
+  const choose = useRef<HTMLButtonElement>(null);
   const [selection, setSelection] = useState<PdfSelection>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
+  const [result, setResult] = useState<Analysis>();
+  async function run() {
+    if (!selection || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      setResult(await analyzePdf(selection));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Błąd analizy.");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function select(files: FileList) {
     if (busy || !files.length) return;
     setSelection(undefined);
@@ -38,10 +76,24 @@ export function PdfPicker() {
       setBusy(false);
     }
   }
+  if (result && selection)
+    return (
+      <Results
+        result={result}
+        onReset={() => {
+          setResult(undefined);
+          setSelection(undefined);
+          requestAnimationFrame(() => {
+            choose.current?.focus();
+            window.scrollTo(0, 0);
+          });
+        }}
+      />
+    );
   return (
     <section>
       <div
-        className={drag ? "drop active" : "drop"}
+        className={`drop ${drag ? "active" : ""} ${selection ? "selected" : ""}`}
         onDragOver={(e) => {
           e.preventDefault();
           setDrag(true);
@@ -66,8 +118,14 @@ export function PdfPicker() {
         >
           <path d="M27 5H12a3 3 0 0 0-3 3v32a3 3 0 0 0 3 3h24a3 3 0 0 0 3-3V17L27 5v12h12M24 35V22m-6 6 6-6 6 6" />
         </svg>
-        <h2>Przeciągnij tutaj PDF</h2>
-        <p>Maksymalnie 10 MB</p>
+        {selection ? (
+          <FileInfo metadata={selection.metadata} size={selection.file.size} />
+        ) : (
+          <>
+            <h2>Przeciągnij tutaj PDF</h2>
+            <p>Maksymalnie 10 MB</p>
+          </>
+        )}
         <input
           hidden
           ref={input}
@@ -79,38 +137,40 @@ export function PdfPicker() {
           }}
         />
         <button
+          ref={choose}
+          className={selection ? "secondary" : ""}
           aria-describedby="pdf-privacy"
           disabled={busy}
           onClick={() => input.current?.click()}
         >
-          {busy
-            ? "Odczytywanie…"
-            : error
-              ? "Spróbuj ponownie"
-              : selection
-                ? "Zmień dokument"
+          {selection
+            ? "Zmień dokument"
+            : busy
+              ? "Odczytywanie…"
+              : error
+                ? "Spróbuj ponownie"
                 : "Wybierz plik"}
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
       <div role="status">
-        {busy && "Trwa odczytywanie tekstu…"}
-        {selection && (
-          <>
-            <h2>{selection.metadata.fileName}</h2>
-            <p>
-              Liczba stron: {selection.metadata.pages} · Z odczytanym tekstem:{" "}
-              {selection.texts.length - selection.emptyPages.length}
-            </p>
-            {selection.emptyPages.length > 0 && (
-              <p>
-                Strony bez odczytanego tekstu: {selection.emptyPages.join(", ")}
-                . Mogą zawierać skany lub obrazy.
-              </p>
-            )}
-          </>
-        )}
+        {busy &&
+          (selection ? "Trwa analiza dokumentu…" : "Trwa odczytywanie tekstu…")}
       </div>
+      {selection && (
+        <button
+          className="analyze"
+          aria-describedby="pdf-privacy"
+          disabled={busy}
+          onClick={run}
+        >
+          {busy
+            ? "Analizowanie…"
+            : error
+              ? "Ponów analizę"
+              : "Analizuj dokument"}
+        </button>
+      )}
       <div className="privacy">
         <svg
           aria-hidden="true"

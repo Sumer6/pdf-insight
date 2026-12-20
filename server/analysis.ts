@@ -21,8 +21,12 @@ Use the dominant document language for values, except enum labels, ISO 639-1 lan
 Summarize in 3–5 complete sentences. Give 3–7 distinct, supported key points.
 Use null for absent title and document date and empty arrays for absent lists. Never infer missing facts.
 Distinguish main document from enclosures. Reconcile amendments by effective date. Give context for each amount including tax basis, frequency and whether it is a budget or obligation. Never combine currencies.
+List in unreadablePages only 1-based PDF page positions where visible content could not be read. Exclude blank pages and readable scans. Return [] when there are no such pages.
 If there is insufficient evidence for three points or a reliable summary, return null in the result field.`;
-const envelope = z.strictObject({ result: modelAnalysisSchema.nullable() });
+const envelope = z.strictObject({
+  result: modelAnalysisSchema.nullable(),
+  unreadablePages: z.array(z.int().positive()),
+});
 export const format = zodTextFormat(envelope, "document_analysis");
 
 export type Generate = (
@@ -94,7 +98,12 @@ export async function analyze(
     if (!parsed.success) continue;
     if (!parsed.data.result)
       throw new ApiError(422, "Za mało danych do wiarygodnej analizy.");
-    return assembleAnalysis(parsed.data.result, metadata);
+    const unreadablePages = [...new Set(parsed.data.unreadablePages)].sort(
+      (a, b) => a - b,
+    );
+    if (unreadablePages.some((page) => page > metadata.pages)) continue;
+    const analysis = assembleAnalysis(parsed.data.result, metadata);
+    return unreadablePages.length ? { ...analysis, unreadablePages } : analysis;
   }
   throw new ApiError(502, "Nie udało się uzyskać poprawnego wyniku analizy.");
 }

@@ -7,7 +7,7 @@ createRoot(document.getElementById("root")!).render(
     <header>
       PDF <span>Insight</span>
     </header>
-    <h1>Odczytaj tekst z PDF</h1>
+    <h1>Analiza dokumentu PDF</h1>
     <PdfPicker />
   </main>,
 );

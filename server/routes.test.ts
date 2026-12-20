@@ -30,6 +30,7 @@ function blankPdf(count = 1) {
   );
 }
 const valid = JSON.stringify({
+  unreadablePages: [],
   result: {
     document: { type: "inne", title: null, date: null, language: "pl" },
     summary: "Ala ma kota. Kot ma dom. Dom jest duży.",
@@ -161,4 +162,16 @@ test.each([
   expect(res.status).toBe(status);
   expect(await res.text()).not.toContain("private");
   expect(generate).toHaveBeenCalledTimes(1);
+});
+
+test("returns only unreadable pages reported by AI within the PDF range", async () => {
+  const { post, generate } = await setup();
+  const output = JSON.parse(valid);
+  generate
+    .mockResolvedValueOnce(JSON.stringify({ ...output, unreadablePages: [3] }))
+    .mockResolvedValueOnce(JSON.stringify({ ...output, unreadablePages: [2] }));
+  const response = await post(blankPdf(2));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ unreadablePages: [2] });
+  expect(generate).toHaveBeenCalledTimes(2);
 });
