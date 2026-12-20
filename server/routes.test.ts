@@ -45,7 +45,14 @@ const valid = JSON.stringify({
 async function setup(limit = 10) {
   const generate = vi.fn<Generate>().mockResolvedValue(valid);
   const report = vi.fn();
-  const server = createApp(generate, limit, report).listen(0, "127.0.0.1");
+  const synthesize = vi.fn().mockResolvedValue({
+    summary: "Całość opisuje dom. Kot ma dom. Dom jest duży.",
+    keyPoints: ["Dom", "Kot", "Całość"],
+  });
+  const server = createApp(generate, limit, report, synthesize).listen(
+    0,
+    "127.0.0.1",
+  );
   onTestFinished(async () => {
     await server[Symbol.asyncDispose]();
   });
@@ -67,7 +74,7 @@ async function setup(limit = 10) {
         ...headers,
       },
     });
-  return { post, generate, url, report };
+  return { post, generate, url, report, synthesize };
 }
 test.each([
   ["private text", "invalid_json"],
@@ -109,12 +116,44 @@ test("strict output and trusted PDF metadata", async () => {
   expect(generate).toHaveBeenCalledTimes(1);
   expect(format.strict).toBe(true);
 });
-test("accepts a 51-page PDF and preserves its page count", async () => {
-  const { post, generate } = await setup();
+test("analyzes a 51-page PDF in parts and preserves its page count", async () => {
+  const { post, generate, synthesize } = await setup();
   const response = await post(blankPdf(51));
   expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject({ document: { pages: 51 } });
+  expect(await response.json()).toMatchObject({
+    document: { pages: 51 },
+    summary: "Całość opisuje dom. Kot ma dom. Dom jest duży.",
+  });
+  expect(generate).toHaveBeenCalledTimes(6);
+  expect(synthesize).toHaveBeenCalledOnce();
+});
+test("rejects a long PDF before any call when the daily allowance is too small", async () => {
+  const { post, generate, synthesize } = await setup(3);
+  expect((await post(blankPdf(31))).status).toBe(429);
+  expect(generate).not.toHaveBeenCalled();
+  expect(synthesize).not.toHaveBeenCalled();
+});
+test("rejects documents over 100 pages before any call", async () => {
+  const { post, generate } = await setup();
+  const response = await post(blankPdf(101));
+  expect(response.status).toBe(413);
+  expect(await response.json()).toEqual({
+    error: "Dokument przekracza limit 100 stron.",
+  });
+  expect(generate).not.toHaveBeenCalled();
+});
+test("reserves exactly one call per part plus one for the summary", async () => {
+  const { post, generate, synthesize } = await setup(5);
+  expect((await post(blankPdf(31))).status).toBe(200);
+  expect(generate).toHaveBeenCalledTimes(4);
+  expect(synthesize).toHaveBeenCalledOnce();
+  expect((await post()).status).toBe(429);
+});
+test("keeps a 30-page PDF in a single request", async () => {
+  const { post, generate, synthesize } = await setup();
+  expect((await post(blankPdf(30))).status).toBe(200);
   expect(generate).toHaveBeenCalledTimes(1);
+  expect(synthesize).not.toHaveBeenCalled();
 });
 test("rejects bad input before generation", async () => {
   const { post, generate } = await setup();

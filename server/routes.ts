@@ -12,6 +12,13 @@ import {
 } from "../shared/upload.ts";
 import { z } from "zod";
 import { analyze, ApiError, type Generate, type Attempt } from "./analysis.ts";
+import {
+  analyzeLong,
+  callsForLongDocument,
+  longDocumentPages,
+  maxPages,
+  type Synthesize,
+} from "./chunking.ts";
 
 const scanSchema = z.array(
   z.strictObject({ page: z.int().positive(), text: z.string().trim().min(1) }),
@@ -93,6 +100,7 @@ export function analysisRouter(
   request: Generate,
   dailyLimit: number,
   report: Report,
+  synthesize: Synthesize,
 ) {
   const router = express.Router();
   let active = 0,
@@ -100,7 +108,8 @@ export function analysisRouter(
     day = 0,
     minute = 0;
   const clients = new Map<string, number>();
-  const limited: Generate = (pdf, retry, signal, recordUsage, scans) => {
+  // Throws unless `needed` AI calls are still available today.
+  function checkAllowance(needed: number) {
     const today = Math.floor(Date.now() / 86400000);
     if (day !== today) {
       calls = 0;
@@ -108,11 +117,14 @@ export function analysisRouter(
     }
     if (!Number.isSafeInteger(dailyLimit) || dailyLimit <= 0)
       throw new ApiError(503, "Analiza AI jest wyłączona.");
-    if (calls >= dailyLimit)
+    if (calls + needed > dailyLimit)
       throw new ApiError(
         429,
         "Dzienny limit analiz został wyczerpany. Spróbuj po północy czasu UTC.",
       );
+  }
+  const limited: Generate = (pdf, retry, signal, recordUsage, scans) => {
+    checkAllowance(1);
     calls++;
     return request(pdf, retry, signal, recordUsage, scans);
   };
@@ -204,22 +216,41 @@ export function analysisRouter(
         metrics.inspectMs = Math.round(performance.now() - start);
       });
       try {
+        if (metadata.pages > maxPages)
+          throw new ApiError(413, "Dokument przekracza limit 100 stron.");
         for (const scan of scans) {
           signal.throwIfAborted();
           if (scan.page > metadata.pages || (await readPage(scan.page)))
             throw new ApiError(400, "Nieprawidłowy numer strony skanu.");
         }
-        res.json(
-          await analyze(
-            pdf,
-            metadata,
-            limited,
-            signal,
-            metrics.attempts,
-            readPage,
-            scans,
-          ),
-        );
+        if (metadata.pages > longDocumentPages && !scans.length) {
+          // Reserve every call up front so parallel requests cannot waste them.
+          const needed = callsForLongDocument(metadata.pages);
+          checkAllowance(needed);
+          calls += needed;
+          res.json(
+            await analyzeLong(
+              pdf,
+              metadata,
+              request,
+              signal,
+              metrics.attempts,
+              readPage,
+              synthesize,
+            ),
+          );
+        } else
+          res.json(
+            await analyze(
+              pdf,
+              metadata,
+              limited,
+              signal,
+              metrics.attempts,
+              readPage,
+              scans,
+            ),
+          );
       } finally {
         await close();
       }
