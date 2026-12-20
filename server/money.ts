@@ -1,4 +1,5 @@
-// A single separator followed by three digits can indicate decimals or thousands.
+// Money has at most two decimal places, so groups of exactly three digits
+// after "," or "." are thousands (25,000 / 1.200 / 1,200,000).
 export function parseMoney(raw: string): number | undefined {
   const s = raw
     .trim()
@@ -7,9 +8,9 @@ export function parseMoney(raw: string): number | undefined {
   let normalized: string;
   if (/^[+-]?(?:\d+|\d{1,3}(?: \d{3})+)(?:[.,]\d{1,2})?$/.test(s)) {
     normalized = s.replaceAll(" ", "").replace(",", ".");
-  } else if (/^[+-]?\d{1,3}(?:,\d{3})+\.\d{1,2}$/.test(s)) {
+  } else if (/^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?$/.test(s)) {
     normalized = s.replaceAll(",", "");
-  } else if (/^[+-]?\d{1,3}(?:\.\d{3})+,\d{1,2}$/.test(s)) {
+  } else if (/^[+-]?\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(s)) {
     normalized = s.replaceAll(".", "").replace(",", ".");
   } else return undefined;
   const value = Number(normalized);
@@ -21,7 +22,7 @@ function currencyCode(unit?: string) {
   if (unit === "zł") return "PLN";
   if (unit === "€") return "EUR";
   if (unit === "£") return "GBP";
-  if (unit === "US$") return "USD";
+  if (unit === "US$" || unit === "$") return "USD";
   return unit && currencies.has(unit) ? unit : undefined;
 }
 
@@ -59,7 +60,7 @@ export function indexMoney(text: string, mode: "page" | "narrative" = "page") {
     const before = source.slice(Math.max(0, item.index - 16), item.index);
     const suffix = currencyCode(after.match(/^[ \t]*(zł|€|£|[A-Z]{3}\b)/)?.[1]);
     const prefix = currencyCode(
-      before.match(/(zł|€|£|US\$|\b[A-Z]{3})(?:[ \t]*\$)?[ \t]*$/)?.[1],
+      before.match(/(zł|€|£|US\$|\$|\b[A-Z]{3})(?:[ \t]*\$)?[ \t]*$/)?.[1],
     );
     // Decimal invoice cells can share a currency declared once in the header.
     const decimal = /[.,]\d{2}$/.test(item[0]);

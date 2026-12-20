@@ -20,14 +20,14 @@ W pliku `.env` ustaw klucz OpenAI i dodatni limit wywołań, jeśli chcesz korzy
 | Zmienna | Znaczenie |
 | --- | --- |
 | `OPENAI_API_KEY` | Sekret serwera. Wprowadź go lokalnie lub w zmiennych Railway. |
-| `OPENAI_MODEL` | Identyfikator modelu obsługującego PDF i Structured Outputs. Do testów skanów użyto `gpt-5.4-mini`. |
+| `OPENAI_MODEL` | Identyfikator modelu obsługującego PDF i Structured Outputs. Produkcja i testy używają `gpt-5.4-mini`. |
 | `OPENAI_DAILY_CALLS` | Dzienna pula prób na proces. Wartość 0 wyłącza analizę. |
 | `PORT` | Port backendu. Domyślnie 3000, na Railway przydzielany przez platformę. |
 | `VITE_API_URL` | Publiczny adres serwera bez `/api`. Wartość jest widoczna w kodzie przeglądarki. |
 
 ## Architektura i wdrożenie
 
-React, TypeScript i Vite tworzą statyczny frontend. PDF.js odczytuje strony, a Tesseract.js uzupełnia tekst skanów. Dopiero po kliknięciu przycisku analizy przeglądarka wysyła dokument do `POST /api/analyze`. Bez danych OCR wysyła PDF bezpośrednio, a z nimi używa formularza multipart.
+React, TypeScript i Vite tworzą statyczny frontend. PDF.js odczytuje strony i wykrywa strony bez warstwy tekstowej. Dopiero po kliknięciu przycisku analizy przeglądarka wysyła PDF do `POST /api/analyze`.
 
 Serwer Express weryfikuje plik i metadane, a następnie przekazuje PDF do OpenAI Responses API z opcją `store: false`. Plik jest przetwarzany w pamięci. Aplikacja nie prowadzi historii dokumentów. Zasady przetwarzania danych przez dostawcę API obowiązują niezależnie od ustawień aplikacji.
 
@@ -52,11 +52,9 @@ npm run build
 
 ### Odczyt skanów
 
-PDF.js odczytuje tekst w przeglądarce. Przy pierwszej stronie bez tekstu aplikacja ładuje Tesseract.js, silnik WebAssembly i polski model językowy z własnego hostingu. OCR działa lokalnie i obejmuje wyłącznie strony bez tekstu. Może więc pominąć skan na stronie zawierającej np. tekstową stopkę.
+PDF.js odczytuje tekst w przeglądarce i wskazuje strony bez warstwy tekstowej, np. skany. Model OpenAI otrzymuje cały plik PDF, łącznie z obrazami stron, i odczytuje skany bezpośrednio. Aplikacja nie używa osobnego OCR.
 
-Przeglądarka przeznacza na dodatkowy odczyt do 8 sekund na dokument i przesyła maksymalnie 128 000 bajtów danych OCR. Jeśli odczyt się nie powiedzie lub zabraknie czasu, nadal można przeanalizować pełny PDF. Po kliknięciu przycisku analizy serwer otrzymuje PDF i dostępne transkrypcje z numerami stron. Przekazuje je razem do OpenAI. Tekst OCR zwiększa liczbę tokenów wejściowych. Sama obsługa skanów nie wymaga dodatkowego wywołania AI.
-
-Model ma porównać tekst OCR z obrazem strony, wyodrębnić fakty, uwzględnić chronologię zmian i sprawdzić zgodność podsumowania z danymi. OCR i model mogą popełnić ten sam błąd. Warto sprawdzić daty, nazwy własne i kwoty na oryginalnym skanie.
+Wcześniejsza wersja uruchamiała Tesseract.js w przeglądarce. Pomiar na stronie skanu wykazał 8–20 s odczytu, co razem z analizą przekraczało cel 30 s, a przy limicie 8 s wynik OCR często przepadał. Dlatego OCR został wyłączony. Model może błędnie odczytać skan: warto sprawdzić daty, nazwy własne i kwoty na oryginale. Serwer zachował opcjonalne pole `ocr` w żądaniu multipart, ale frontend go nie wysyła.
 
 ### Kontrola kwot
 
@@ -67,7 +65,6 @@ Model podaje oryginalny zapis liczby, walutę, kontekst i numer strony PDF. Serw
 | `amounts[].page` i `verifiedInText: true` | Na tej stronie znaleziono pasującą liczbę i oznaczenie waluty. Sprawdź kontekst, np. czy chodzi o cenę netto czy brutto. |
 | `sourcePageMismatch: true` | Na stronie podanej przez AI brakowało liczby. Dokładnie jedna inna strona zawierała pasującą kwotę. Pole `page` wskazuje tę drugą stronę. |
 | `verifiedInText: false` | Strona nie ma warstwy tekstowej. Kwotę odczytaną przez model z obrazu trzeba sprawdzić w oryginale. |
-| `ocrMatch` | Dla kwoty ze skanu serwer sprawdza, czy odnalazł wartość i walutę w tekście OCR tej strony. Brak pola oznacza brak takiego porównania. |
 | `omittedAmounts` | Liczba pominiętych pozycji według stron wskazanych przez model. Obejmuje m.in. niejednoznaczne zapisy i pozycje ze stron zgłoszonych jako nieczytelne. |
 | `unlistedAmounts` | Kwoty z walutą wymienione w podsumowaniu lub punktach, dla których model nie podał osobnej pozycji ze źródłem. Pozostają poza listą `amounts`. |
 

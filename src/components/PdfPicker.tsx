@@ -10,9 +10,7 @@ async function openPdf(file: File) {
     import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
   ]);
   pdf.GlobalWorkerOptions.workerSrc = worker.default;
-  return readPdf(file, pdf.getDocument, async () =>
-    (await import("../lib/ocr")).startOcr(),
-  );
+  return readPdf(file, pdf.getDocument);
 }
 
 export function FileInfo({
@@ -190,7 +188,7 @@ export function PdfPicker() {
         </svg>
         <p id="pdf-privacy">
           Odczyt odbywa się lokalnie. Po uruchomieniu analizy nasz serwer
-          przesyła PDF i tekst rozpoznany na skanach do OpenAI.
+          przesyła plik PDF do OpenAI.
         </p>
       </div>
     </section>

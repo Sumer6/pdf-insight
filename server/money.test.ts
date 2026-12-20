@@ -9,10 +9,14 @@ it.each([
   ["-99.95", -99.95],
   ["100", 100],
   ["7,5", 7.5],
+  ["25,000", 25000],
+  ["1.200", 1200],
+  ["1,200,000", 1200000],
+  ["1.500.000", 1500000],
 ])("parses printed amounts %s", (literal, value) =>
   expect(parseMoney(String(literal))).toBe(value),
 );
-it.each(["1.234", "10 20", "1e5", "50 PLN", "30%", ""])(
+it.each(["1.2345", "10 20", "1e5", "50 PLN", "30%", ""])(
   "does not guess %s",
   (value) => expect(parseMoney(value)).toBeUndefined(),
 );
@@ -80,4 +84,9 @@ it("distinguishes wide PDF column gaps from thousands separators", async () => {
   expect(containsAmount(text, 125.5, "PLN")).toBe(true);
   expect(containsAmount(text, 4125.5, "PLN")).toBe(false);
   expect(containsAmount(text, 2400, "PLN")).toBe(true);
+});
+
+it("treats a dollar sign as USD", () => {
+  expect(containsAmount("Total: $25,000.00 due", 25000, "USD")).toBe(true);
+  expect(containsAmount("Fee $1,250 per month", 1250, "USD")).toBe(true);
 });
