@@ -5,7 +5,6 @@ brief/
 node_modules/
 dist/
 coverage/
-AGENTS.md
+CLAUDE.md
 SPECIFICATION.md
 TASKS.md
-START_PROMPT.md

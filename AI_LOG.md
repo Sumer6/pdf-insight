@@ -4,13 +4,15 @@
 
 - ChatGPT — analiza wymagań i wybór architektury aplikacji.
 - Codex — implementacja i testy w Vitest oraz Chrome. Do sprawdzenia analizy PDF użyłem kontrolowanych odpowiedzi i rzeczywistych wywołań OpenAI Responses API.
+- Claude Code — końcowa weryfikacja: powtarzalność analizy na produkcji, porządkowanie konfiguracji i dokumentacji.
 
 ## Kluczowe prompty
 
 1. „rozpisz co trzeba zrobić i zaplanujmy pracę” — podział wymagań na funkcje obowiązkowe i dodatki.
 2. „czy potrzebny jest OCR? AI tego nie przeczyta?” — porównanie odczytu aneksu przez model multimodalny z lokalnym testem Tesseract.js. OCR poprawnie rozpoznał stawki i daty, ale pomylił skrót formy prawnej jednej firmy.
-3. „porównaj plan z briefem” — sprawdzenie, czy plan obejmuje wszystkie obowiązkowe funkcje i kryteria odbioru.
+3. „nie może tak być – przecież zadanie nie zostanie zaliczone” — reakcja na słaby wynik analizy testowej umowy. W kolejnych krokach dodano kontrolę kwot po stronie serwera, a następnie OCR połączony z nowym promptem.
 4. „najpierw piszemy testy a potem daną funkcjonalność (TDD)” — odtworzenie błędów w testach przed zmianą kodu.
+5. „sprawdźmy, czy analizowanie pliku PDF działa za każdym razem poprawnie” — pięć analiz tej samej umowy na produkcji zamiast jednej udanej próby. Wszystkie zwróciły HTTP 200 w 13–17 s, z tym samym typem, językiem i datą. Za każdym razem nowa stawka z aneksu trafiła do podsumowania, ale nie do tabeli kwot.
 
 ## Błędy AI i poprawki
 

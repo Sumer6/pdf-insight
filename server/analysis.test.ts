@@ -275,6 +275,25 @@ test.each(["completed", "incomplete", "refusal"])(
     });
   },
 );
+test("defaults to the production model when OPENAI_MODEL is unset", async () => {
+  vi.stubEnv("OPENAI_API_KEY", "test-only");
+  vi.stubEnv("OPENAI_MODEL", "");
+  const send = vi.fn<typeof fetch>().mockResolvedValue(
+    Response.json({
+      object: "response",
+      status: "completed",
+      output: [
+        { type: "message", content: [{ type: "output_text", text: "{}" }] },
+      ],
+    }),
+  );
+  vi.stubGlobal("fetch", send);
+  await generate(Buffer.from("%PDF-test"), false, new AbortController().signal);
+  expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toMatchObject({
+    model: "gpt-5.4-mini",
+    reasoning: { effort: "none" },
+  });
+});
 test("distinguishes exhausted output budget from other incomplete responses", async () => {
   vi.stubEnv("OPENAI_API_KEY", "test-only");
   const send = vi.fn<typeof fetch>().mockResolvedValue(

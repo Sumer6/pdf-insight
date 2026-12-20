@@ -13,7 +13,7 @@ brief/
 .railway/
 
 # Local planning and project instructions
-/AGENTS.md
+/CLAUDE.md
+.claude/settings.local.json
 /SPECIFICATION.md
-/START_PROMPT.md
 /TASKS.md

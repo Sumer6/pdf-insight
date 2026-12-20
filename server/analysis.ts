@@ -88,7 +88,7 @@ export function createGenerator(
     if (!process.env.OPENAI_API_KEY)
       throw new ApiError(503, "Analiza AI nie jest skonfigurowana.");
     const client = new OpenAI({ maxRetries: 0, timeout });
-    const model = process.env.OPENAI_MODEL || "gpt-4.1-mini";
+    const model = process.env.OPENAI_MODEL || "gpt-5.4-mini";
     const response = await client.responses.create(
       {
         model,
