@@ -4,7 +4,9 @@ PDF Insight tworzy podsumowanie dokumentu i wyodrębnia kluczowe punkty, kwoty, 
 
 [Adres demo na GitHub Pages](https://sumer6.github.io/pdf-insight/) · [GitHub Actions](https://github.com/Sumer6/pdf-insight/actions)
 
-![Widok wyników dla fikcyjnej faktury w PDF Insight](docs/results.png)
+![Widok wyników dla fikcyjnej faktury w PDF Insight](docs/results.jpg)
+
+![Formularz wyboru pliku i lokalna historia analiz](docs/history.jpg)
 
 ## Uruchomienie lokalne
 
