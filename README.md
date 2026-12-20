@@ -1,5 +1,53 @@
 # PDF Insight
 
+PDF Insight tworzy podsumowanie dokumentu i wyodrębnia kluczowe punkty, kwoty, daty, osoby i organizacje. Wybierz PDF lub przeciągnij go na formularz, kliknij **Analizuj dokument**, a następnie przejrzyj wyniki i pobierz JSON. Przed wysłaniem upewnij się, że możesz udostępnić dokument OpenAI.
+
+[Adres demo na GitHub Pages](https://sumer6.github.io/pdf-insight/) · [GitHub Actions](https://github.com/Sumer6/pdf-insight/actions)
+
+![Widok wyników dla fikcyjnej faktury w PDF Insight](docs/results.png)
+
+## Uruchomienie lokalne
+
+Wymagany jest Node.js 24 z npm. W katalogu projektu wykonaj poniższe polecenia.
+
+```sh
+npm ci
+node -e "require('node:fs').copyFileSync('.env.example', '.env', 1)"
+```
+
+W pliku `.env` ustaw klucz OpenAI i dodatni limit wywołań, jeśli chcesz korzystać z płatnej analizy. Pozostaw pusty adres API. Uruchom `npm run dev:api` i w drugim terminalu `npm run dev`. Otwórz adres wyświetlony przez Vite ze ścieżką `/pdf-insight/`. Vite kieruje zapytania do lokalnego backendu na porcie 3000.
+
+| Zmienna | Znaczenie |
+| --- | --- |
+| `OPENAI_API_KEY` | Sekret serwera. Wprowadź go lokalnie lub w zmiennych Railway. |
+| `OPENAI_MODEL` | Identyfikator modelu obsługującego PDF i Structured Outputs. Do testów skanów użyto `gpt-5.4-mini`. |
+| `OPENAI_DAILY_CALLS` | Dzienna pula prób na proces. Wartość 0 wyłącza analizę. |
+| `PORT` | Port backendu. Domyślnie 3000, na Railway przydzielany przez platformę. |
+| `VITE_API_URL` | Publiczny adres serwera bez `/api`. Wartość jest widoczna w kodzie przeglądarki. |
+
+## Architektura i wdrożenie
+
+React, TypeScript i Vite tworzą statyczny frontend. PDF.js odczytuje strony, a Tesseract.js uzupełnia tekst skanów. Dopiero po kliknięciu przycisku analizy przeglądarka wysyła dokument do `POST /api/analyze`. Bez danych OCR wysyła PDF bezpośrednio, a z nimi używa formularza multipart.
+
+Serwer Express weryfikuje plik i metadane, a następnie przekazuje PDF do OpenAI Responses API z opcją `store: false`. Plik jest przetwarzany w pamięci. Aplikacja nie prowadzi historii dokumentów. Zasady przetwarzania danych przez dostawcę API obowiązują niezależnie od ustawień aplikacji.
+
+Structured Outputs określa pola odpowiedzi. Wspólny schemat Zod sprawdza m.in. wymagane pola, prawidłowość dat i liczebność punktów. Serwer odczytuje liczbę stron z PDF i weryfikuje kwoty. Przeglądarka ponownie sprawdza JSON przed wyświetleniem. Długie dokumenty są analizowane w jednym żądaniu, bez podziału na fragmenty.
+
+Backend na Railway korzysta z `npm start` i kontroli `GET /api/health`. W publicznej sieci Railway limit IP korzysta z [nagłówka X-Real-IP](https://docs.railway.com/networking/public-networking/specs-and-limits). Dozwolonym źródłem przeglądarki w produkcji jest `https://sumer6.github.io`. CORS nie zastępuje uwierzytelniania.
+
+GitHub Actions uruchamia kontrole dla zmian na `develop` i `main` oraz pull requestów. Na `main` po weryfikacji dostępności API i CORS publikuje zawartość `dist` przez GitHub Pages. W ustawieniach Pages wybierz GitHub Actions jako źródło. Adres Railway można zmienić zmienną repozytorium `VITE_API_URL`.
+
+## Kontrola jakości
+
+Testy Vitest używają kontrolowanych odpowiedzi i nie wymagają klucza OpenAI. Komenda budowania obejmuje kontrolę typów.
+
+```sh
+npm run format:check
+npm run lint
+npm test
+npm run build
+```
+
 ## Limity i zabezpieczenia
 
 ### Odczyt skanów
