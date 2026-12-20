@@ -14,6 +14,6 @@ brief/
 
 # Local planning and project instructions
 /CLAUDE.md
-.claude/settings.local.json
+.claude/
 /SPECIFICATION.md
 /TASKS.md

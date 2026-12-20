@@ -25,3 +25,7 @@ Model pomylił separator tysięcy z dziesiętnym. Poprawny składniowo JSON zawi
 Przy błędnych numerach stron cennika ponowienie całej analizy skończyło się przekroczeniem czasu. Serwer szuka teraz jednoznacznego dopasowania na innej stronie i oznacza zmianę. Jeśli to się nie uda, pomija daną pozycję i zachowuje pozostałe wyniki.
 
 Model opisał zmianę stawki z aneksu, lecz pominął ją w tabeli i uznał skan za nieczytelny. Dwa produkty trafiły do organizacji. Dodałem kontrolę kwot z opisu, klasyfikację nazw oraz OCR i zmieniłem kolejność generowania pól. W kolejnej analizie obie stawki zgadzały się z OCR, a produkty zniknęły z listy organizacji. Kontrola pominęła jedną inną pozycję, której nie udało się potwierdzić.
+
+Review subagenta Claude Code wskazał trzy błędy, które przeszły wcześniejsze testy. Licznik zdań traktował skróty „ul.”, „dr.” i „Sp. z o.o.” jako koniec zdania, więc mógł odrzucić poprawne podsumowanie. Jedyne ponowienie po błędnej odpowiedzi nie mieściło się w 28 s, więc kończyło się timeoutem zamiast czytelnego błędu. Kwoty w dolarach i zapis „25,000” nie były rozpoznawane, przez co znikały z wyników. Każdy błąd odtworzyłem testem przed poprawką.
+
+OCR w przeglądarce, przygotowany wcześniej przez Codex, miał limit 8 s. Pomiar wykazał 8–20 s odczytu jednej strony skanu, więc wynik OCR zwykle przepadał, a użytkownik i tak czekał. Wyłączyłem OCR. Model czyta skany bezpośrednio z PDF.
