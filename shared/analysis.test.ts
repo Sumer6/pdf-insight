@@ -37,6 +37,15 @@ describe("analysis contract", () => {
       }).success,
     ).toBe(true);
   });
+  it("does not count common Polish abbreviations as sentence ends", () => {
+    expect(
+      analysisSchema.safeParse({
+        ...result,
+        summary:
+          "Umowę zawarto w Warszawie, ul. Długa 5. Podpisał ją dr. Jan Kowalski. Strony to ABC Sp. z o.o. i XYZ S.A. Termin to 1 maja.",
+      }).success,
+    ).toBe(true);
+  });
   it.each([
     { keywords: undefined },
     { summary: "Jedno zdanie." },

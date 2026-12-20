@@ -61,9 +61,17 @@ function validSummary({
   const segmenter = new Intl.Segmenter(document.language, {
     granularity: "sentence",
   });
-  const count = Array.from(segmenter.segment(summary)).filter(({ segment }) =>
-    /[\p{L}\p{N}]/u.test(segment),
-  ).length;
+  // A segment ending with an abbreviation (e.g. "ul.", "dr.", "Sp. z o.o.")
+  // continues the same sentence.
+  const abbreviation =
+    /(?:^|[\s(])(?:ul|al|pl|os|dr|mgr|inż|prof|sp|nr|tel|tj|np|ok|r|ust|art|pkt|o\.o|s\.a|z\s?o\.o)\.\s*$/iu;
+  let count = 0;
+  let continued = false;
+  for (const { segment } of segmenter.segment(summary)) {
+    if (!/[\p{L}\p{N}]/u.test(segment)) continue;
+    if (!continued) count++;
+    continued = abbreviation.test(segment);
+  }
   return count >= 3 && count <= 5;
 }
 
