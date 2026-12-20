@@ -216,6 +216,8 @@ async function validateOutput(
   };
 }
 
+const maxRetryStartMs = 13000;
+
 export async function analyze(
   pdf: Buffer,
   metadata: PdfMetadata,
@@ -226,7 +228,11 @@ export async function analyze(
   scans: Scan[] = [],
 ) {
   let retry: false | Issue = false;
+  const started = performance.now();
   for (let attempt = 0; attempt < 2; attempt++) {
+    // The request deadline is 28 s and an analysis takes 13-23 s, so a retry
+    // only makes sense after a fast failure.
+    if (attempt > 0 && performance.now() - started > maxRetryStartMs) break;
     signal.throwIfAborted();
     const start = performance.now();
     let outcome: Attempt["outcome"] | undefined = "error";

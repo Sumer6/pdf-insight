@@ -349,3 +349,44 @@ test("uses OCR only as user data alongside the original PDF", async () => {
   expect(input[0].content[0].type).toBe("input_file");
   expect(JSON.parse(input[0].content[1].text)).toEqual({ ocr: scans });
 });
+
+test("skips the retry when too little time is left for a second attempt", async () => {
+  vi.useFakeTimers({ toFake: ["performance"] });
+  try {
+    const request = vi.fn(async () => {
+      vi.advanceTimersByTime(14000);
+      return "not json";
+    });
+    const attempts: Attempt[] = [];
+    await expect(
+      analyze(
+        Buffer.alloc(0),
+        { fileName: "report.pdf", pages: 1 },
+        request,
+        new AbortController().signal,
+        attempts,
+        async () => "",
+      ),
+    ).rejects.toMatchObject({ status: 502 });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(attempts.map((a) => a.outcome)).toEqual(["invalid_json"]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("retries once when the first invalid answer came back quickly", async () => {
+  const request = vi.fn(async () => "not json");
+  const attempts: Attempt[] = [];
+  await expect(
+    analyze(
+      Buffer.alloc(0),
+      { fileName: "report.pdf", pages: 1 },
+      request,
+      new AbortController().signal,
+      attempts,
+      async () => "",
+    ),
+  ).rejects.toMatchObject({ status: 502 });
+  expect(request).toHaveBeenCalledTimes(2);
+});
