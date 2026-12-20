@@ -19,6 +19,7 @@ import {
   maxPages,
   type Synthesize,
 } from "./chunking.ts";
+import { analyzeScanPages, findScanPages, mergeScanResult } from "./scans.ts";
 
 const scanSchema = z.array(
   z.strictObject({ page: z.int().positive(), text: z.string().trim().min(1) }),
@@ -239,9 +240,13 @@ export function analysisRouter(
               synthesize,
             ),
           );
-        } else
-          res.json(
-            await analyze(
+        } else {
+          const scanPages = scans.length
+            ? []
+            : await findScanPages(metadata.pages, readPage);
+          // The main call starts first, so it takes the daily allowance first.
+          const [result, scanResult] = await Promise.all([
+            analyze(
               pdf,
               metadata,
               limited,
@@ -250,7 +255,23 @@ export function analysisRouter(
               readPage,
               scans,
             ),
+            scanPages.length
+              ? analyzeScanPages(
+                  pdf,
+                  metadata,
+                  scanPages,
+                  limited,
+                  signal,
+                  metrics.attempts,
+                )
+              : undefined,
+          ]);
+          res.json(
+            scanResult
+              ? mergeScanResult(result, scanResult, scanPages)
+              : result,
           );
+        }
       } finally {
         await close();
       }

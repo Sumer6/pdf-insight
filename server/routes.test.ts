@@ -4,6 +4,16 @@ import { expect, test, vi, onTestFinished } from "vitest";
 import { createApp } from "./app.ts";
 import { type Generate, format, ApiError } from "./analysis.ts";
 import { maxBytes } from "../shared/upload.ts";
+import { PDFDocument, StandardFonts } from "pdf-lib";
+
+// Page 1 has a text layer, page 2 imitates a scan without one.
+async function mixedPdf() {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  doc.addPage().drawText("Umowa testowa", { x: 50, y: 700, font });
+  doc.addPage();
+  return Buffer.from(await doc.save());
+}
 
 function blankPdf(count = 1) {
   const kids = Array.from({ length: count }, (_, i) => `${i + 3} 0 R`);
@@ -377,3 +387,34 @@ test.each([true, false])(
     );
   },
 );
+
+test("reads scanned pages of a mixed PDF in a parallel call and merges their amounts", async () => {
+  const { post, generate } = await setup();
+  const scan = JSON.parse(valid);
+  scan.result.amounts = [
+    { printed: "13 100,00", page: 1, currency: "PLN", context: "Nowa stawka" },
+  ];
+  generate
+    .mockResolvedValueOnce(valid)
+    .mockResolvedValueOnce(JSON.stringify(scan));
+  const response = await post(await mixedPdf());
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    document: { pages: 2 },
+    amounts: [
+      {
+        value: 13100,
+        currency: "PLN",
+        page: 2,
+        verifiedInText: false,
+      },
+    ],
+  });
+  expect(generate).toHaveBeenCalledTimes(2);
+});
+test("returns the main result when no call is left for the scanned pages", async () => {
+  const { post, generate } = await setup(1);
+  const response = await post(await mixedPdf());
+  expect(response.status).toBe(200);
+  expect(generate).toHaveBeenCalledTimes(1);
+});
