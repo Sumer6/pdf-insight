@@ -29,7 +29,7 @@ W pliku `.env` ustaw klucz OpenAI i dodatni limit wywołań, jeśli chcesz korzy
 
 React, TypeScript i Vite tworzą statyczny frontend. PDF.js odczytuje strony i wykrywa strony bez warstwy tekstowej. Dopiero po kliknięciu przycisku analizy przeglądarka wysyła PDF do `POST /api/analyze`.
 
-Serwer Express weryfikuje plik i metadane, a następnie przekazuje PDF do OpenAI Responses API z opcją `store: false`. Plik jest przetwarzany w pamięci. Aplikacja nie prowadzi historii dokumentów. Zasady przetwarzania danych przez dostawcę API obowiązują niezależnie od ustawień aplikacji.
+Serwer Express weryfikuje plik i metadane, a następnie przekazuje PDF do OpenAI Responses API z opcją `store: false`. Plik jest przetwarzany w pamięci i nie jest zapisywany na serwerze. Historia analiz (F-09) zapisuje w `localStorage` przeglądarki do 10 ostatnich wyników, bez plików PDF. Każdy wpis można usunąć lub wyczyścić całą historię. Zasady przetwarzania danych przez dostawcę API obowiązują niezależnie od ustawień aplikacji.
 
 Structured Outputs określa pola odpowiedzi. Wspólny schemat Zod sprawdza m.in. wymagane pola, prawidłowość dat i liczebność punktów. Serwer odczytuje liczbę stron z PDF i weryfikuje kwoty. Przeglądarka ponownie sprawdza JSON przed wyświetleniem. Długie dokumenty są analizowane w jednym żądaniu, bez podziału na fragmenty.
 

@@ -3,6 +3,13 @@ import { PdfError, readPdf, type PdfSelection } from "../lib/pdf";
 import { analyzePdf } from "../api/analyze";
 import type { Analysis } from "../../shared/analysis";
 import { Results } from "./Results";
+import { History } from "./History";
+import {
+  clearHistory,
+  loadHistory,
+  removeFromHistory,
+  saveToHistory,
+} from "../lib/history";
 
 async function openPdf(file: File) {
   const [pdf, worker] = await Promise.all([
@@ -42,12 +49,16 @@ export function PdfPicker() {
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
   const [result, setResult] = useState<Analysis>();
+  const [history, setHistory] = useState(() => loadHistory(localStorage));
   async function run() {
     if (!selection || busy) return;
     setBusy(true);
     setError("");
     try {
-      setResult(await analyzePdf(selection));
+      const analysis = await analyzePdf(selection);
+      setResult(analysis);
+      saveToHistory(localStorage, analysis);
+      setHistory(loadHistory(localStorage));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Błąd analizy.");
     } finally {
@@ -76,7 +87,7 @@ export function PdfPicker() {
       setBusy(false);
     }
   }
-  if (result && selection)
+  if (result)
     return (
       <Results
         result={result}
@@ -191,6 +202,21 @@ export function PdfPicker() {
           przesyła plik PDF do OpenAI.
         </p>
       </div>
+      <History
+        entries={history}
+        onOpen={(entry) => {
+          setError("");
+          setResult(entry.result);
+        }}
+        onRemove={(id) => {
+          removeFromHistory(localStorage, id);
+          setHistory(loadHistory(localStorage));
+        }}
+        onClear={() => {
+          clearHistory(localStorage);
+          setHistory([]);
+        }}
+      />
     </section>
   );
 }
