@@ -26,15 +26,14 @@ function withCheckedDates(result: Analysis, texts: string[]) {
   return { ...result, dates: markDatesInText(result.dates, texts) };
 }
 
+// express.raw rejects a body over the size limit with HTTP 413.
 function unpack(body: Buffer) {
   if (!Buffer.isBuffer(body)) throw new ApiError(400, "Brak dokumentu.");
-  if (body.length > maxBytes)
-    throw new ApiError(413, "Plik przekracza limit 10 MB.");
   return body;
 }
 
 async function inspect(data: Buffer, name: string) {
-  if (!Buffer.isBuffer(data) || data.subarray(0, 5).toString() !== pdfSignature)
+  if (data.subarray(0, 5).toString() !== pdfSignature)
     throw new ApiError(400, "Nieprawidłowy nagłówek PDF.");
   const task = getDocument({ data: new Uint8Array(data), stopAtErrors: true });
   try {
@@ -181,7 +180,7 @@ export function analysisRouter(
     },
     express.raw({
       type: "application/pdf",
-      limit: maxBytes + 4096,
+      limit: maxBytes,
       inflate: false,
     }),
     async (req, res) => {

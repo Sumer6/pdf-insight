@@ -175,6 +175,8 @@ test("rejects bad input before generation", async () => {
     415,
   );
   expect((await post(new Uint8Array(maxBytes + 1))).status).toBe(413);
+  // Exactly 10 MB passes the size limit and fails only on the PDF header.
+  expect((await post(new Uint8Array(maxBytes))).status).toBe(400);
   expect(generate).not.toHaveBeenCalled();
 });
 test("allows only the demo origin in production", async () => {
