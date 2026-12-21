@@ -9,6 +9,7 @@ import {
   type PdfMetadata,
 } from "../shared/analysis.ts";
 import { findUnlistedAmounts, verifyAmounts } from "./verifyAmounts.ts";
+import { completeDates, sentences } from "./dates.ts";
 import type { Scan } from "../shared/upload.ts";
 
 export class ApiError extends Error {
@@ -188,6 +189,10 @@ async function validateOutput(
   // field, e.g. "…odpowiedzialności. },".
   facts.summary = tidyText(facts.summary);
   facts.keyPoints = facts.keyPoints.map(tidyText);
+  facts.dates = completeDates(facts.dates, [
+    ...facts.keyPoints,
+    ...sentences(facts.summary, facts.document.language),
+  ]);
   if (candidates.some((a) => a.page > metadata.pages))
     return { reason: "invalid_page" } as const;
   const { amounts, omittedAmounts } = await verifyAmounts(

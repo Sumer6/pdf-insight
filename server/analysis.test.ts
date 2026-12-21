@@ -398,3 +398,18 @@ test("removes JSON punctuation the model leaked at the end of a text field", asy
   expect(result.summary).toBe("Zysk wzrósł. Koszty zmalały. Sprzedaż rośnie.");
   expect(result.keyPoints).toEqual(["Zysk", "Koszty", "Sprzedaż"]);
 });
+test("joins descriptions of one date and adds dates written only in the text", async () => {
+  const result = await checkAmounts([], ["Tekst"], [], {
+    summary: "Zysk wzrósł. Projekt kończy się 2026-11-06. Sprzedaż rośnie.",
+    keyPoints: ["Zysk", "Go-live 12.10.2026 r., nie 31.02.2026", "Start"],
+    dates: [
+      { date: "2026-04-01", context: "Start umowy" },
+      { date: "2026-04-01", context: "Ceny z załącznika" },
+    ],
+  });
+  expect(result.dates).toEqual([
+    { date: "2026-04-01", context: "Start umowy; Ceny z załącznika" },
+    { date: "2026-10-12", context: "Go-live 12.10.2026 r., nie 31.02.2026" },
+    { date: "2026-11-06", context: "Projekt kończy się 2026-11-06." },
+  ]);
+});
