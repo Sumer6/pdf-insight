@@ -45,3 +45,5 @@ Drugie review wskazało też drobniejsze usterki w kodzie Claude Code: usuwanie 
 Po wdrożeniu wynik produkcyjny znów nie miał kwot z aneksu. Lokalnie ten sam kod odczytał je w 2 z 2 analiz, a log Railway pokazał przyczynę: wywołanie dla strony skanu zwróciło odpowiedź niezgodną ze schematem i nie miało ponowienia. Dostało jedno ponowienie, które mieści się w czasie głównej analizy; test odtworzył ten przypadek przed zmianą.
 
 Na koniec usunąłem pozostałości wycofanego OCR w przeglądarce: serwer przyjmuje już tylko sam plik PDF, bez żądania multipart z tekstem OCR, a znikło też porównanie kwot z OCR w wynikach (ok. 150 linii mniej). Najpierw test sprawdził, że stare żądanie dostaje HTTP 415; prawdziwa analiza umowy po zmianie: HTTP 200, 28/29.
+
+W jednym wyniku produkcyjnym data aneksu miała zły rok (2027-03-20 zamiast 2026-03-20), choć podsumowanie podawało ją poprawnie; najpewniej był to błąd odczytu zeskanowanego aneksu. Daty, które pochodzą tylko z odczytu skanu, dostają teraz w opisie dopisek o odczycie z obrazu, tak jak kwoty. Test odtworzył ten przypadek przed zmianą.
