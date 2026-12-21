@@ -82,7 +82,7 @@ Wyniki `invalid_json`, `invalid_schema` i `invalid_page` wskazują powód ewentu
 
 ### Ograniczenia plików i ruchu
 
-Limit dokumentu to 100 stron. Dokument powyżej 30 stron zużywa jedno wywołanie AI na każde 10 stron i jedno na podsumowanie, a serwer sprawdza dzienny limit przed rozpoczęciem. Fikcyjna 35-stronicowa umowa została przeanalizowana lokalnie w 7–8 s. Część, której nie udało się przeanalizować (np. sama strona z podpisami), jest pomijana, a przy błędzie łączenia aplikacja używa podsumowania pierwszej części. Kontekst między częściami ogranicza się do ich podsumowań, więc zależności między odległymi stronami mogą zostać pominięte. Model może też wyliczyć datę z okresu (np. „30 dni od faktury”), mimo zakazu w instrukcji. Daty warto porównać z oryginałem.
+Limit dokumentu to 100 stron. Dokument powyżej 30 stron zużywa jedno wywołanie AI na każde 10 stron i jedno na podsumowanie, a serwer sprawdza dzienny limit przed rozpoczęciem. Fikcyjna 35-stronicowa umowa została przeanalizowana lokalnie w 7–8 s. Część, której nie udało się przeanalizować (np. sama strona z podpisami), jest pomijana, a przy błędzie łączenia aplikacja używa podsumowania pierwszej części. Kontekst między częściami ogranicza się do ich podsumowań, więc zależności między odległymi stronami mogą zostać pominięte. Serwer łączy opisy tej samej daty w jedną pozycję i dodaje daty, które model podał w podsumowaniu lub punktach, ale pominął na liście, z opisem w postaci zdania, które je wymienia. Model może też wyliczyć datę z okresu (np. „30 dni od faktury”), mimo zakazu w instrukcji. Daty warto porównać z oryginałem.
 
 | Ograniczenie | Zachowanie aplikacji |
 | --- | --- |
