@@ -8,6 +8,7 @@ import {
   type PdfMetadata,
 } from "../shared/analysis.ts";
 import { analyze, ApiError, type Attempt, type Generate } from "./analysis.ts";
+import { amountsMissingFrom } from "./verifyAmounts.ts";
 
 // F-08: documents longer than this are analyzed in page ranges.
 export const longDocumentPages = 30;
@@ -79,9 +80,10 @@ export function mergeAnalyses(
   const omittedAmounts = all.flatMap(({ offset, result }) =>
     (result.omittedAmounts ?? []).map((o) => ({ ...o, page: o.page + offset })),
   );
-  const unlistedAmounts = unique(
-    all.flatMap(({ result }) => result.unlistedAmounts ?? []),
-    (a) => a.currency + a.value,
+  // The user reads the combined summary, so its amounts are the ones to check.
+  const unlistedAmounts = amountsMissingFrom(
+    [synthesis.summary, ...synthesis.keyPoints].join("\n"),
+    amounts.map((a) => a.currency + a.value),
   );
   return analysisSchema.parse({
     document: { ...all[0].result.document, ...metadata },
