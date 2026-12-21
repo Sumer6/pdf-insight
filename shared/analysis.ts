@@ -62,16 +62,17 @@ function validSummary({
     granularity: "sentence",
   });
   // The segmenter also splits after abbreviations. A sentence continues after
-  // an abbreviation that never ends a sentence ("ul. Długa", "dr. Jan") and
-  // whenever the next fragment starts with a lowercase letter or a digit
-  // ("12.03.2026 r. między", "Sp. z o.o."). "r." or "S.A." may end a sentence.
+  // an abbreviation that never ends a sentence ("ul. Długa", "ok. 12 300 PLN")
+  // and whenever the next fragment starts with a lowercase letter
+  // ("12.03.2026 r. między", "Sp. z o.o."). "r." or "S.A." may end a sentence,
+  // and a sentence may start with a number ("55 350 PLN to zaliczka.").
   const abbreviation =
-    /(?:^|[\s(])(?:ul|al|pl|os|dr|mgr|inż|prof|nr|tel|tj|np|ust|art|pkt)\.\s*$/iu;
+    /(?:^|[\s(])(?:ul|al|pl|os|dr|mgr|inż|prof|nr|tel|tj|np|ok|ust|art|pkt|m\.in)\.\s*$/iu;
   let count = 0;
   let continued = false;
   for (const { segment } of segmenter.segment(summary)) {
     if (!/[\p{L}\p{N}]/u.test(segment)) continue;
-    const startsMidSentence = /^[\p{Ll}\p{N}]/u.test(segment.trimStart());
+    const startsMidSentence = /^\p{Ll}/u.test(segment.trimStart());
     if (count === 0 || (!continued && !startsMidSentence)) count++;
     continued = abbreviation.test(segment);
   }

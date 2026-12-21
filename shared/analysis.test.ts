@@ -56,6 +56,12 @@ describe("analysis contract", () => {
     ).toBe(true);
   });
   it.each([
+    "Wynagrodzenie wynosi 184 500 PLN netto. 55 350 PLN netto to zaliczka. Abonament wynosi 12 300 PLN.",
+    "Umowę zawarły m.in. Alfa S.A. i Beta sp. z o.o. Abonament wynosi ok. 12 300 PLN netto. Aneks podnosi stawkę od 01.04.2027 r. Licencja obejmuje 135 użytkowników. Strony podpisały umowę.",
+  ])("counts sentences around numbers and abbreviations %#", (summary) => {
+    expect(analysisSchema.safeParse({ ...result, summary }).success).toBe(true);
+  });
+  it.each([
     { keywords: undefined },
     { summary: "Jedno zdanie." },
     { summary: "Ala. Ola. Ewa. Jan. Adam. Anna." },
