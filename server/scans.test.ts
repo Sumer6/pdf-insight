@@ -91,3 +91,31 @@ test("keeps the warning when the scanned page could not be read either", () => {
   expect(merged.unreadablePages).toEqual([11]);
   expect(merged.unlistedAmounts).toEqual([{ value: 13100, currency: "PLN" }]);
 });
+
+test("keeps the main result when the merged result would be invalid", () => {
+  const scan: Analysis = {
+    ...base,
+    document: { ...base.document, pages: 1 },
+    amounts: [
+      {
+        value: 13100,
+        currency: "PLN",
+        context: "Nowa stawka",
+        page: 1,
+        verifiedInText: false,
+      },
+    ],
+    unreadablePages: undefined,
+    omittedAmounts: undefined,
+    unlistedAmounts: undefined,
+  };
+  expect(mergeScanResult(base, scan, [99])).toBe(base);
+});
+
+test("skips the scan supplement when a page cannot be read", async () => {
+  const read = async (page: number) => {
+    if (page === 2) throw new Error("broken page");
+    return "";
+  };
+  expect(await findScanPages(3, read)).toEqual([]);
+});

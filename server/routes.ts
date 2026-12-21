@@ -129,6 +129,13 @@ export function analysisRouter(
     calls++;
     return request(pdf, retry, signal, recordUsage, scans);
   };
+  // The scanned page supplement runs only while one more call stays free
+  // for a retry of the main analysis.
+  const limitedScan: Generate = (pdf, retry, signal, recordUsage, scans) => {
+    checkAllowance(2);
+    calls++;
+    return request(pdf, retry, signal, recordUsage, scans);
+  };
   router.use((req, res, next) => {
     const origin = req.get("Origin");
     const local =
@@ -260,7 +267,7 @@ export function analysisRouter(
                   pdf,
                   metadata,
                   scanPages,
-                  limited,
+                  limitedScan,
                   signal,
                   metrics.attempts,
                 )

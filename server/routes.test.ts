@@ -418,3 +418,21 @@ test("returns the main result when no call is left for the scanned pages", async
   expect(response.status).toBe(200);
   expect(generate).toHaveBeenCalledTimes(1);
 });
+test("leaves the last daily call for a retry of the main analysis", async () => {
+  const { post, generate } = await setup(2);
+  const invalid = JSON.stringify({
+    ...JSON.parse(valid),
+    unreadablePages: [3],
+  });
+  generate
+    .mockImplementationOnce(
+      () =>
+        new Promise<string>((resolve) =>
+          setTimeout(() => resolve(invalid), 200),
+        ),
+    )
+    .mockResolvedValue(valid);
+  const response = await post(await mixedPdf());
+  expect(response.status).toBe(200);
+  expect(generate).toHaveBeenCalledTimes(2);
+});

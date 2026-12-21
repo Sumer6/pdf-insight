@@ -18,7 +18,12 @@ export async function findScanPages(
   readPage: (page: number) => Promise<string>,
 ) {
   const scans: number[] = [];
-  for (let n = 1; n <= pages; n++) if (!(await readPage(n))) scans.push(n);
+  try {
+    for (let n = 1; n <= pages; n++) if (!(await readPage(n))) scans.push(n);
+  } catch {
+    // A page that cannot be read leaves the main analysis on its own.
+    return [];
+  }
   return scans.length < pages && scans.length <= maxScanPages ? scans : [];
 }
 
@@ -92,7 +97,7 @@ export function mergeScanResult(
   const unlistedAmounts = (main.unlistedAmounts ?? []).filter(
     (a) => !listed.has(a.currency + a.value),
   );
-  return analysisSchema.parse({
+  const merged = analysisSchema.safeParse({
     ...main,
     amounts,
     dates,
@@ -107,6 +112,8 @@ export function mergeScanResult(
     omittedAmounts: omittedAmounts.length ? omittedAmounts : undefined,
     unlistedAmounts: unlistedAmounts.length ? unlistedAmounts : undefined,
   });
+  // The supplement must never turn a valid main result into an error.
+  return merged.success ? merged.data : main;
 }
 
 function unique<T>(items: T[], key: (item: T) => string = String) {
