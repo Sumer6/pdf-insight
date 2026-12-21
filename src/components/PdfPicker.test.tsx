@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { FileInfo } from "./PdfPicker";
+import { FileInfo, PdfPicker } from "./PdfPicker";
 import { PageNotice, Amounts } from "./Results";
 
 it("identifies a price missing from the list without implying PDF verification", () => {
@@ -105,6 +105,16 @@ it("links to result sections and gives the export one download action", async ()
   expect(html.match(/Pobierz JSON/g)).toHaveLength(1);
   expect(html).toContain("Acme");
   expect(html.match(/Nie znaleziono w tekście PDF/g)).toHaveLength(1);
+  // The checks cover amounts and dates, not the meaning or completeness.
+  expect(html).toContain(
+    "Aplikacja sprawdza w tekście PDF tylko kwoty i daty, a nie ich znaczenie ani kompletność wyniku.",
+  );
+});
+
+it("says the browser only checks the file before it goes to OpenAI", () => {
+  const html = renderToStaticMarkup(<PdfPicker />);
+  expect(html).toContain("Plik jest sprawdzany lokalnie.");
+  expect(html).not.toContain("Odczyt odbywa się lokalnie");
 });
 
 it("folds amounts only when more than one would be hidden", () => {

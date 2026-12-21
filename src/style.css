@@ -176,6 +176,11 @@ button:disabled {
   color: #5041cb;
   font-size: 0.825rem;
 }
+.ai-note {
+  margin: 1rem 0 0;
+  color: #515b73;
+  font-size: 0.825rem;
+}
 .meta {
   font-size: 0.875rem;
   border-bottom: 1px solid #e1e4ee;

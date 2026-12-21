@@ -72,7 +72,7 @@ Model podaje oryginalny zapis liczby, walutę, kontekst i numer strony PDF. Serw
 | `omittedAmounts` | Liczba pominiętych pozycji według stron wskazanych przez model. Obejmuje m.in. niejednoznaczne zapisy i pozycje ze stron zgłoszonych jako nieczytelne. |
 | `unlistedAmounts` | Kwoty z walutą wymienione w podsumowaniu lub punktach, dla których model nie podał osobnej pozycji ze źródłem. Pozostają poza listą `amounts`. |
 
-Kontrola nie potwierdza znaczenia kwoty ani kompletności listy. Przy nietypowym układzie tabel lub niejednoznacznej walucie może pominąć poprawną wartość. Model może również błędnie odczytać skan lub pomylić nazwę produktu z organizacją.
+Kontrola nie potwierdza znaczenia kwoty ani kompletności listy. Mówi o tym też uwaga pod podsumowaniem w wynikach. Przy nietypowym układzie tabel lub niejednoznacznej walucie może pominąć poprawną wartość. Model może również błędnie odczytać skan lub pomylić nazwę produktu z organizacją.
 
 ### Kontrola dat
 
