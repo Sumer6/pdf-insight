@@ -44,6 +44,7 @@ export function Amounts({
     item.verifiedInText === false || item.sourcePageMismatch;
   const matched = amounts.filter((item) => !needsReview(item));
   const review = amounts.filter(needsReview);
+  const shown = matched.length === 7 ? 7 : 6;
   return (
     <>
       <h2>Kwoty</h2>
@@ -77,11 +78,12 @@ export function Amounts({
           </div>
         </div>
       )}
-      <AmountRows items={matched.slice(0, 6)} />
-      {matched.length > 6 && (
+      {/* Folding a single row would only hide it, e.g. an invoice total. */}
+      <AmountRows items={matched.slice(0, shown)} />
+      {matched.length > shown && (
         <details className="more-amounts">
-          <summary>Pozostałe kwoty ({matched.length - 6})</summary>
-          <AmountRows items={matched.slice(6)} />
+          <summary>Pozostałe kwoty ({matched.length - shown})</summary>
+          <AmountRows items={matched.slice(shown)} />
         </details>
       )}
       {review.length > 0 && (
