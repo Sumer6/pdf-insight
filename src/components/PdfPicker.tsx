@@ -201,8 +201,8 @@ export function PdfPicker() {
           <path d="m9 12 2 2 4-4" />
         </svg>
         <p id="pdf-privacy">
-          Odczyt odbywa się lokalnie. Po uruchomieniu analizy nasz serwer
-          przesyła plik PDF do OpenAI.
+          Plik jest sprawdzany lokalnie. Po uruchomieniu analizy nasz serwer
+          przesyła go do OpenAI.
         </p>
       </div>
       <History
