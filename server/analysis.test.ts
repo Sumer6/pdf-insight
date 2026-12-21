@@ -409,7 +409,18 @@ test("joins descriptions of one date and adds dates written only in the text", a
   });
   expect(result.dates).toEqual([
     { date: "2026-04-01", context: "Start umowy; Ceny z załącznika" },
-    { date: "2026-10-12", context: "Go-live 12.10.2026 r., nie 31.02.2026" },
+    { date: "2026-10-12", context: "Go-live 12.10.2026 r." },
     { date: "2026-11-06", context: "Projekt kończy się 2026-11-06." },
   ]);
+});
+
+test("describes an added date with a short clause instead of a long sentence", async () => {
+  const point =
+    "Aneks z 2026-03-20 podnosi abonament miesięczny za utrzymanie z 12 300,00 PLN netto do 13 100,00 PLN netto od 2027-04-01 oraz zwiększa liczbę użytkowników.";
+  const result = await checkAmounts([], ["Tekst"], [], {
+    keyPoints: ["Zysk", point, "Start"],
+  });
+  const added = result.dates.find((d) => d.date === "2026-03-20");
+  expect(added?.context).toMatch(/^Aneks z 2026-03-20 podnosi .*…$/u);
+  expect(added?.context.length).toBeLessThanOrEqual(101);
 });
