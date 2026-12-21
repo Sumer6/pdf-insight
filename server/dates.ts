@@ -28,10 +28,9 @@ export function completeDates(dates: DateItem[], texts: string[]) {
   for (const text of texts)
     for (const { iso, written } of datesIn(text))
       if (!byDate.has(iso)) byDate.set(iso, [clauseWith(text, written)]);
-  return [...byDate].map(([date, contexts]) => ({
-    date,
-    context: contexts.join("; "),
-  }));
+  return [...byDate]
+    .map(([date, contexts]) => ({ date, context: contexts.join("; ") }))
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
 
 // The clause that mentions the date ("12 300,00" keeps its comma), cut to
@@ -40,10 +39,16 @@ function clauseWith(text: string, written: string) {
   const clause =
     text.split(/[;,]\s/u).find((part) => part.includes(written)) ?? text;
   if (clause.length <= 100) return clause;
-  return `${clause.slice(0, clause.lastIndexOf(" ", 99))}…`;
-}
-
-export function sentences(text: string, language: string) {
-  const segmenter = new Intl.Segmenter(language, { granularity: "sentence" });
-  return [...segmenter.segment(text)].map((s) => s.segment.trim());
+  // About 100 characters around the date, cut at spaces where possible.
+  const at = clause.indexOf(written);
+  const after = at + written.length;
+  const space = clause.indexOf(" ", Math.max(0, at - 50));
+  const start = at > 50 && space >= 0 && space < at ? space + 1 : 0;
+  const limit = Math.max(start + 100, after);
+  const cut = clause.lastIndexOf(" ", limit);
+  const end =
+    limit >= clause.length ? clause.length : cut >= after ? cut : limit;
+  const prefix = start > 0 ? "…" : "";
+  const suffix = end < clause.length ? "…" : "";
+  return `${prefix}${clause.slice(start, end)}${suffix}`;
 }

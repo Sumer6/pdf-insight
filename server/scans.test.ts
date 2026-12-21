@@ -143,3 +143,19 @@ test("takes only amounts and dates from scanned pages, not parties", () => {
   };
   expect(mergeScanResult(main, scan, [11]).entities).toEqual(main.entities);
 });
+
+test("keeps dates in chronological order after adding scanned pages", () => {
+  const scan: Analysis = {
+    ...base,
+    document: { ...base.document, pages: 1 },
+    amounts: [],
+    dates: [{ date: "2026-03-12", context: "Umowa" }],
+    unreadablePages: undefined,
+    omittedAmounts: undefined,
+    unlistedAmounts: undefined,
+  };
+  expect(mergeScanResult(base, scan, [11]).dates.map((d) => d.date)).toEqual([
+    "2026-03-12",
+    "2026-03-20",
+  ]);
+});

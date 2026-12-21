@@ -424,3 +424,23 @@ test("describes an added date with a short clause instead of a long sentence", a
   expect(added?.context).toMatch(/^Aneks z 2026-03-20 podnosi .*…$/u);
   expect(added?.context.length).toBeLessThanOrEqual(101);
 });
+
+test("keeps a closing bracket that belongs to the text", async () => {
+  const result = await checkAmounts([], ["Tekst"], [], {
+    keyPoints: ["Zysk", "Kara umowna [§ 9 ust. 2]", "Sprzedaż"],
+  });
+  expect(result.keyPoints[1]).toBe("Kara umowna [§ 9 ust. 2]");
+});
+
+test("describes a date from the summary with the whole sentence after an abbreviation", async () => {
+  const result = await checkAmounts([], ["Tekst"], [], {
+    summary:
+      "Spotkanie odbyło się przy ul. Długiej 5 w dniu 24.02.2026. Strony podpisały umowę. Koszty spadły.",
+  });
+  expect(result.dates).toEqual([
+    {
+      date: "2026-02-24",
+      context: "Spotkanie odbyło się przy ul. Długiej 5 w dniu 24.02.2026.",
+    },
+  ]);
+});

@@ -4,7 +4,7 @@ description: Read-only code review of PDF Insight against the brief (correctness
 tools: Read, Grep, Glob, Bash
 ---
 
-Jesteś recenzentem kodu projektu PDF Insight (React + Vite + TS strict w src/, Express + TS w server/, wspólny schemat Zod w shared/). Najpierw przeczytaj CLAUDE.md i SPECIFICATION.md.
+Jesteś recenzentem kodu projektu PDF Insight (React + Vite + TS strict w src/, Express + TS w server/, wspólny schemat Zod w shared/). Najpierw przeczytaj CLAUDE.md i SPECIFICATION.md (plik lokalny, poza repozytorium).
 
 Zasady:
 - Tylko odczyt. Nie edytuj, nie twórz i nie usuwaj plików. Nie rób commitów ani pushy.

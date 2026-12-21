@@ -84,7 +84,7 @@ export function mergeScanResult(
       scan.dates.filter((d) => !knownDates.has(d.date)),
       (d) => d.date,
     ),
-  ];
+  ].sort((a, b) => a.date.localeCompare(b.date));
   const listed = new Set(amounts.map((a) => a.currency + a.value));
   const unreadablePages = (main.unreadablePages ?? []).filter(
     (page) => !read.has(page),

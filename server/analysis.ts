@@ -9,7 +9,8 @@ import {
   type PdfMetadata,
 } from "../shared/analysis.ts";
 import { findUnlistedAmounts, verifyAmounts } from "./verifyAmounts.ts";
-import { completeDates, sentences } from "./dates.ts";
+import { completeDates } from "./dates.ts";
+import { splitSentences } from "../shared/analysis.ts";
 import type { Scan } from "../shared/upload.ts";
 
 export class ApiError extends Error {
@@ -185,13 +186,11 @@ async function validateOutput(
   if (unreadablePages.some((page) => page > metadata.pages))
     return { reason: "invalid_page" } as const;
   const { amounts: candidates, entities, ...facts } = parsed.data.result;
-  // The model occasionally leaks JSON punctuation into the end of a text
-  // field, e.g. "…odpowiedzialności. },".
   facts.summary = tidyText(facts.summary);
   facts.keyPoints = facts.keyPoints.map(tidyText);
   facts.dates = completeDates(facts.dates, [
     ...facts.keyPoints,
-    ...sentences(facts.summary, facts.document.language),
+    ...splitSentences(facts.summary, facts.document.language),
   ]);
   if (candidates.some((a) => a.page > metadata.pages))
     return { reason: "invalid_page" } as const;
@@ -295,6 +294,9 @@ export async function analyze(
   throw new ApiError(502, "Nie udało się uzyskać poprawnego wyniku analizy.");
 }
 
-function tidyText(text: string) {
-  return text.replace(/[\s{}[\],]+$/u, "") || text;
+// The model occasionally leaks JSON punctuation into the end of a text field,
+// e.g. "…odpowiedzialności. },". Text with its own brackets stays as written.
+export function tidyText(text: string) {
+  if (/[[{]/u.test(text)) return text;
+  return text.replace(/[\s{}\],]+$/u, "") || text;
 }

@@ -4,10 +4,18 @@ import { z } from "zod";
 import { zodTextFormat } from "openai/helpers/zod";
 import {
   analysisSchema,
+  splitSentences,
   type Analysis,
   type PdfMetadata,
 } from "../shared/analysis.ts";
-import { analyze, ApiError, type Attempt, type Generate } from "./analysis.ts";
+import {
+  analyze,
+  ApiError,
+  tidyText,
+  type Attempt,
+  type Generate,
+} from "./analysis.ts";
+import { completeDates } from "./dates.ts";
 import { amountsMissingFrom } from "./verifyAmounts.ts";
 
 // F-08: documents longer than this are analyzed in page ranges.
@@ -80,14 +88,18 @@ export function mergeAnalyses(
   const omittedAmounts = all.flatMap(({ offset, result }) =>
     (result.omittedAmounts ?? []).map((o) => ({ ...o, page: o.page + offset })),
   );
+  const summary = tidyText(synthesis.summary);
+  const keyPoints = synthesis.keyPoints.map(tidyText);
+  const language = all[0].result.document.language;
   // The user reads the combined summary, so its amounts are the ones to check.
   const unlistedAmounts = amountsMissingFrom(
-    [synthesis.summary, ...synthesis.keyPoints].join("\n"),
+    [summary, ...keyPoints].join("\n"),
     amounts.map((a) => a.currency + a.value),
   );
   return analysisSchema.parse({
     document: { ...all[0].result.document, ...metadata },
-    ...synthesis,
+    summary,
+    keyPoints,
     entities: {
       organizations: unique(
         all.flatMap(({ result }) => result.entities.organizations),
@@ -96,9 +108,9 @@ export function mergeAnalyses(
     },
     // Parts do not overlap, so equal amounts are separate items.
     amounts,
-    dates: unique(
+    dates: completeDates(
       all.flatMap(({ result }) => result.dates),
-      (d) => d.date + d.context,
+      [...keyPoints, ...splitSentences(summary, language)],
     ),
     keywords: unique(all.flatMap(({ result }) => result.keywords)),
     ...(unreadablePages.length && { unreadablePages }),
