@@ -1,6 +1,5 @@
 import type { Analysis, ExtractedAmount } from "../shared/analysis.ts";
 import { indexMoney, parseMoney } from "./money.ts";
-import type { Scan } from "../shared/upload.ts";
 
 // Mentioned by the model, with no corresponding extraction or reliable page.
 // Never use a summary as evidence that the amount is in the PDF.
@@ -32,9 +31,7 @@ export async function verifyAmounts(
   unreadable: number[],
   readPage: (page: number) => Promise<string>,
   signal: AbortSignal,
-  scans: Scan[] = [],
 ) {
-  const ocr = new Map(scans.map((s) => [s.page, indexMoney(s.text).prices]));
   const indexes = new Map<number, ReturnType<typeof indexMoney>>();
   const amounts: Analysis["amounts"] = [];
   const omitted = new Map<number, number>();
@@ -57,14 +54,7 @@ export async function verifyAmounts(
     if (value === undefined || unreadable.includes(page)) return;
     const price = { value, currency, context, page };
     const source = await load(page);
-    if (source.empty) {
-      const prices = ocr.get(page);
-      return {
-        ...price,
-        verifiedInText: false,
-        ...(prices && { ocrMatch: prices.get(value)?.has(currency) ?? false }),
-      };
-    }
+    if (source.empty) return { ...price, verifiedInText: false };
     if (source.prices.get(value)?.has(currency))
       return { ...price, verifiedInText: true };
     // A local percentage, quantity or different currency is not a page offset.

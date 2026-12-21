@@ -40,7 +40,6 @@ const fields = {
       value: z.number(),
       page: z.int().positive().optional(),
       verifiedInText: z.boolean().optional(),
-      ocrMatch: z.boolean().optional(),
       sourcePageMismatch: z.literal(true).optional(),
       currency: z.string().refine((code) => currencies.has(code)),
       context: text,
@@ -100,7 +99,6 @@ export const extractionSchema = z
           value: true,
           verifiedInText: true,
           sourcePageMismatch: true,
-          ocrMatch: true,
         })
         .extend({ printed: text, page: z.int().positive() }),
     ),

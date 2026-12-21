@@ -5,13 +5,21 @@ type DateItem = Analysis["dates"][number];
 // Dates written as 2026-10-12 or 12.10.2026; impossible dates are skipped.
 function datesIn(text: string) {
   const found: { iso: string; written: string }[] = [];
-  const pattern = /\b(\d{4})-(\d{2})-(\d{2})\b|\b(\d{2})\.(\d{2})\.(\d{4})\b/gu;
-  for (const m of text.matchAll(pattern)) {
-    const iso = m[1] ? `${m[1]}-${m[2]}-${m[3]}` : `${m[6]}-${m[5]}-${m[4]}`;
-    const parsed = new Date(`${iso}T00:00:00Z`);
-    if (!Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(iso))
-      found.push({ iso, written: m[0] });
-  }
+  const patterns = [
+    /\b(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})\b/gu,
+    /\b(?<day>\d{2})\.(?<month>\d{2})\.(?<year>\d{4})\b/gu,
+  ];
+  for (const pattern of patterns)
+    for (const m of text.matchAll(pattern)) {
+      const { year, month, day } = m.groups ?? {};
+      const iso = `${year}-${month}-${day}`;
+      const parsed = new Date(`${iso}T00:00:00Z`);
+      if (
+        !Number.isNaN(parsed.getTime()) &&
+        parsed.toISOString().startsWith(iso)
+      )
+        found.push({ iso, written: m[0] });
+    }
   return found;
 }
 

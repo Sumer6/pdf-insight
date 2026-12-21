@@ -49,7 +49,6 @@ export async function analyzeScanPages(
       attempts,
       // Scanned pages have no text layer to verify amounts against.
       async () => "",
-      [],
       // One retry: the call takes about 6 s while the main analysis takes
       // 13-15 s, so a retry rarely delays the response.
       2,

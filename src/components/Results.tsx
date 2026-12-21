@@ -11,15 +11,7 @@ const moneyFormat = new Intl.NumberFormat("pl-PL", {
 function AmountRows({ items }: { items: Analysis["amounts"] }) {
   return items.map(
     (
-      {
-        value,
-        currency,
-        context,
-        page,
-        sourcePageMismatch,
-        verifiedInText,
-        ocrMatch,
-      },
+      { value, currency, context, page, sourcePageMismatch, verifiedInText },
       index,
     ) => (
       <div className="row" key={index}>
@@ -34,11 +26,7 @@ function AmountRows({ items }: { items: Analysis["amounts"] }) {
               {sourcePageMismatch &&
                 " · Kwotę znaleziono na innej stronie niż wskazał model. Sprawdź opis."}
               {verifiedInText === false &&
-                (ocrMatch === true
-                  ? " · Kwota zgodna z OCR. Sprawdź skan."
-                  : ocrMatch === false
-                    ? " · OCR nie potwierdził kwoty. Sprawdź skan."
-                    : " · Odczyt z obrazu. Sprawdź w oryginale.")}
+                " · Odczyt z obrazu. Sprawdź w oryginale."}
             </div>
           )}
         </div>
