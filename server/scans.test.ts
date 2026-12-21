@@ -1,0 +1,121 @@
+import { expect, test } from "vitest";
+import { analysisSchema, type Analysis } from "../shared/analysis.ts";
+import { findScanPages, mergeScanResult } from "./scans.ts";
+
+const base: Analysis = {
+  document: {
+    fileName: "umowa.pdf",
+    pages: 12,
+    language: "pl",
+    type: "umowa",
+    title: "Umowa",
+    date: "2026-03-12",
+  },
+  summary: "Umowa ustala abonament. Aneks zmienia stawkę. Strony podpisały.",
+  keyPoints: ["Abonament", "Aneks", "Podpisy"],
+  entities: { organizations: ["Alfa S.A."], people: [] },
+  amounts: [
+    {
+      value: 12300,
+      currency: "PLN",
+      context: "Abonament",
+      page: 4,
+      verifiedInText: true,
+    },
+  ],
+  dates: [{ date: "2026-03-20", context: "Aneks" }],
+  keywords: [],
+  unreadablePages: [11],
+  omittedAmounts: [
+    { page: 4, count: 1 },
+    { page: 11, count: 2 },
+  ],
+  unlistedAmounts: [{ value: 13100, currency: "PLN" }],
+};
+
+test("finds pages without a text layer only in mixed documents", async () => {
+  const text = ["Strona", "", "Tekst", ""];
+  const read = async (page: number) => text[page - 1];
+  expect(await findScanPages(4, read)).toEqual([2, 4]);
+  expect(await findScanPages(2, async () => "")).toEqual([]);
+  expect(await findScanPages(2, async () => "tekst")).toEqual([]);
+});
+
+test("adds amounts and dates read from scanned pages with physical page numbers", () => {
+  const scan: Analysis = {
+    ...base,
+    document: { ...base.document, pages: 1 },
+    amounts: [
+      {
+        value: 13100,
+        currency: "PLN",
+        context: "Nowa stawka od 2027-04-01",
+        page: 1,
+        verifiedInText: false,
+      },
+    ],
+    dates: [
+      { date: "2026-03-20", context: "Data aneksu" },
+      { date: "2027-04-01", context: "Nowa stawka" },
+    ],
+    unreadablePages: undefined,
+    omittedAmounts: undefined,
+    unlistedAmounts: undefined,
+  };
+  const merged = mergeScanResult(base, scan, [11]);
+  expect(analysisSchema.parse(merged)).toBeTruthy();
+  expect(
+    merged.amounts.map((a) => [a.value, a.page, a.verifiedInText]),
+  ).toEqual([
+    [12300, 4, true],
+    [13100, 11, false],
+  ]);
+  expect(merged.dates.map((d) => d.date)).toEqual(["2026-03-20", "2027-04-01"]);
+  expect(merged.unreadablePages).toBeUndefined();
+  expect(merged.omittedAmounts).toEqual([{ page: 4, count: 1 }]);
+  expect(merged.unlistedAmounts).toBeUndefined();
+  expect(merged.summary).toBe(base.summary);
+});
+
+test("keeps the warning when the scanned page could not be read either", () => {
+  const scan: Analysis = {
+    ...base,
+    document: { ...base.document, pages: 1 },
+    amounts: [],
+    dates: [],
+    unreadablePages: [1],
+    omittedAmounts: undefined,
+    unlistedAmounts: undefined,
+  };
+  const merged = mergeScanResult(base, scan, [11]);
+  expect(merged.unreadablePages).toEqual([11]);
+  expect(merged.unlistedAmounts).toEqual([{ value: 13100, currency: "PLN" }]);
+});
+
+test("keeps the main result when the merged result would be invalid", () => {
+  const scan: Analysis = {
+    ...base,
+    document: { ...base.document, pages: 1 },
+    amounts: [
+      {
+        value: 13100,
+        currency: "PLN",
+        context: "Nowa stawka",
+        page: 1,
+        verifiedInText: false,
+      },
+    ],
+    unreadablePages: undefined,
+    omittedAmounts: undefined,
+    unlistedAmounts: undefined,
+  };
+  expect(mergeScanResult(base, scan, [99])).toBe(base);
+});
+
+test("skips the scan supplement when a page cannot be read", async () => {
+  const read = async (page: number) => {
+    if (page === 2) throw new Error("broken page");
+    return "";
+  };
+  expect(await findScanPages(3, read)).toEqual([]);
+});

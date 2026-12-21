@@ -19,6 +19,7 @@ import {
   maxPages,
   type Synthesize,
 } from "./chunking.ts";
+import { analyzeScanPages, findScanPages, mergeScanResult } from "./scans.ts";
 
 const scanSchema = z.array(
   z.strictObject({ page: z.int().positive(), text: z.string().trim().min(1) }),
@@ -125,6 +126,13 @@ export function analysisRouter(
   }
   const limited: Generate = (pdf, retry, signal, recordUsage, scans) => {
     checkAllowance(1);
+    calls++;
+    return request(pdf, retry, signal, recordUsage, scans);
+  };
+  // The scanned page supplement runs only while one more call stays free
+  // for a retry of the main analysis.
+  const limitedScan: Generate = (pdf, retry, signal, recordUsage, scans) => {
+    checkAllowance(2);
     calls++;
     return request(pdf, retry, signal, recordUsage, scans);
   };
@@ -239,9 +247,13 @@ export function analysisRouter(
               synthesize,
             ),
           );
-        } else
-          res.json(
-            await analyze(
+        } else {
+          const scanPages = scans.length
+            ? []
+            : await findScanPages(metadata.pages, readPage);
+          // The main call starts first, so it takes the daily allowance first.
+          const [result, scanResult] = await Promise.all([
+            analyze(
               pdf,
               metadata,
               limited,
@@ -250,7 +262,23 @@ export function analysisRouter(
               readPage,
               scans,
             ),
+            scanPages.length
+              ? analyzeScanPages(
+                  pdf,
+                  metadata,
+                  scanPages,
+                  limitedScan,
+                  signal,
+                  metrics.attempts,
+                )
+              : undefined,
+          ]);
+          res.json(
+            scanResult
+              ? mergeScanResult(result, scanResult, scanPages)
+              : result,
           );
+        }
       } finally {
         await close();
       }

@@ -61,15 +61,19 @@ function validSummary({
   const segmenter = new Intl.Segmenter(document.language, {
     granularity: "sentence",
   });
-  // A segment ending with an abbreviation (e.g. "ul.", "dr.", "Sp. z o.o.")
-  // continues the same sentence.
+  // The segmenter also splits after abbreviations. A sentence continues after
+  // an abbreviation that never ends a sentence ("ul. Długa", "ok. 12 300 PLN")
+  // and whenever the next fragment starts with a lowercase letter
+  // ("12.03.2026 r. między", "Sp. z o.o."). "r." or "S.A." may end a sentence,
+  // and a sentence may start with a number ("55 350 PLN to zaliczka.").
   const abbreviation =
-    /(?:^|[\s(])(?:ul|al|pl|os|dr|mgr|inż|prof|sp|nr|tel|tj|np|ok|r|ust|art|pkt|o\.o|s\.a|z\s?o\.o)\.\s*$/iu;
+    /(?:^|[\s(])(?:ul|al|pl|os|dr|mgr|inż|prof|nr|tel|tj|np|ok|ust|art|pkt|m\.in)\.\s*$/iu;
   let count = 0;
   let continued = false;
   for (const { segment } of segmenter.segment(summary)) {
     if (!/[\p{L}\p{N}]/u.test(segment)) continue;
-    if (!continued) count++;
+    const startsMidSentence = /^\p{Ll}/u.test(segment.trimStart());
+    if (count === 0 || (!continued && !startsMidSentence)) count++;
     continued = abbreviation.test(segment);
   }
   return count >= 3 && count <= 5;
