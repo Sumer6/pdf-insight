@@ -39,3 +39,5 @@ Model opisywał stawkę z zeskanowanego aneksu w podsumowaniu, ale nie dodawał 
 W jednej analizie produkcyjnej model podał tylko 10 z 27 dat (wynik 24/29), choć podsumowanie wymieniało brakujące. Serwer dopisuje teraz daty z podsumowania i punktów oraz łączy opisy tej samej daty; kolejna analiza: 29/29.
 
 Kolejne review subagenta wykazało, że skracanie opisu dopisanej daty (Claude Code) mogło wyciąć z opisu samą datę, gdy stała dalej niż na 100. znaku zdania. Opis jest teraz wycinany wokół daty; dwa testy odtworzyły błąd przed poprawką.
+
+Drugie review wskazało też drobniejsze usterki w kodzie Claude Code: usuwanie resztek JSON zabierało poprawny nawias zamykający, opis dopisanej daty mógł zaczynać się w połowie zdania po „ul.”, długie dokumenty nie łączyły dat z różnych części, a dopisane daty nie były w kolejności chronologicznej. Każdą poprawkę poprzedził test. Propozycję ujednolicenia „Tylko w opisie AI” w krótkich dokumentach wycofałem, bo łamała celową regułę chronioną istniejącym testem; różnicę w długich dokumentach opisałem w README.
