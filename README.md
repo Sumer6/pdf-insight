@@ -1,6 +1,6 @@
 # PDF Insight
 
-PDF Insight tworzy podsumowanie dokumentu i wyodrębnia kluczowe punkty, kwoty, daty, osoby i organizacje. Wybierz PDF lub przeciągnij go na formularz, kliknij **Analizuj dokument**, a następnie przejrzyj wyniki i pobierz JSON. Przed wysłaniem upewnij się, że możesz udostępnić dokument OpenAI.
+PDF Insight tworzy podsumowanie dokumentu i wyodrębnia kluczowe punkty, kwoty, daty, osoby i organizacje. Wybierz PDF lub przeciągnij go na formularz, kliknij **Analizuj dokument**, a następnie przejrzyj wyniki, skopiuj lub pobierz JSON. Przed wysłaniem upewnij się, że możesz udostępnić dokument OpenAI.
 
 [Adres demo na GitHub Pages](https://sumer6.github.io/pdf-insight/) · [GitHub Actions](https://github.com/Sumer6/pdf-insight/actions)
 
@@ -33,7 +33,7 @@ React, TypeScript i Vite tworzą statyczny frontend. PDF.js odczytuje strony i w
 
 Serwer Express weryfikuje plik i metadane, a następnie przekazuje PDF do OpenAI Responses API z opcją `store: false`. Plik jest przetwarzany w pamięci i nie jest zapisywany na serwerze. Historia analiz (F-09) zapisuje w `localStorage` przeglądarki do 10 ostatnich wyników, bez plików PDF. Każdy wpis można usunąć lub wyczyścić całą historię. Zasady przetwarzania danych przez dostawcę API obowiązują niezależnie od ustawień aplikacji.
 
-Structured Outputs określa pola odpowiedzi. Wspólny schemat Zod sprawdza m.in. wymagane pola, prawidłowość dat i liczebność punktów. Serwer odczytuje liczbę stron z PDF i weryfikuje kwoty. Przeglądarka ponownie sprawdza JSON przed wyświetleniem. Dokumenty powyżej 30 stron serwer dzieli na części po 10 stron (biblioteka `pdf-lib`, jedyna dodatkowa zależność do podziału PDF). Każda część przechodzi tę samą analizę i walidację co krótki dokument, a model widzi także obrazy stron. Części są analizowane równolegle. Serwer łączy kwoty, daty, podmioty i słowa kluczowe bez duplikatów i przelicza numery stron na fizyczne. Jedno dodatkowe wywołanie AI tworzy wspólne podsumowanie i punkty z podsumowań części.
+Structured Outputs określa pola odpowiedzi. Wspólny schemat Zod sprawdza m.in. wymagane pola, prawidłowość dat i liczebność punktów. Serwer odczytuje liczbę stron z PDF i weryfikuje kwoty. Przeglądarka ponownie sprawdza JSON przed wyświetleniem. Dokumenty powyżej 30 stron serwer dzieli na równe części po najwyżej 10 stron (biblioteka `pdf-lib`, jedyna dodatkowa zależność do podziału PDF i wycinania stron skanu). Każda część przechodzi tę samą analizę i walidację co krótki dokument, a model widzi także obrazy stron. Części są analizowane równolegle. Serwer łączy kwoty ze wszystkich części (te same kwoty z różnych części to osobne pozycje), daty, podmioty i słowa kluczowe bez duplikatów, i przelicza numery stron na fizyczne. Jedno dodatkowe wywołanie AI tworzy wspólne podsumowanie i punkty z podsumowań części.
 
 Backend na Railway korzysta z `npm start` i kontroli `GET /api/health`. W publicznej sieci Railway limit IP korzysta z [nagłówka X-Real-IP](https://docs.railway.com/networking/public-networking/specs-and-limits). Dozwolonym źródłem przeglądarki w produkcji jest `https://sumer6.github.io`. CORS nie zastępuje uwierzytelniania.
 
@@ -56,7 +56,7 @@ npm run build
 
 PDF.js odczytuje tekst w przeglądarce i wskazuje strony bez warstwy tekstowej, np. skany. Model OpenAI otrzymuje cały plik PDF, łącznie z obrazami stron, i odczytuje skany bezpośrednio. Aplikacja nie używa osobnego OCR.
 
-W pełnym dokumencie model opisywał kwoty ze skanu w podsumowaniu, ale pomijał je w tabeli kwot. Dlatego w dokumencie mieszanym do 30 stron (strony z tekstem i maksymalnie 5 stron bez warstwy tekstowej) serwer wycina strony skanu i wysyła je w osobnym wywołaniu, równolegle z główną analizą. Kwoty i daty z tych stron trafiają do wyniku z fizycznym numerem strony i oznaczeniem „Odczyt z obrazu”. Wywołanie zużywa jedną dodatkową próbę z dziennego limitu i startuje tylko wtedy, gdy w limicie zostaje jeszcze miejsce na ponowienie głównej analizy. Jeśli się nie uda, wynik pochodzi z głównej analizy. Na umowie testowej obie stawki z aneksu trafiły do tabeli w 3 z 3 analiz.
+W pełnym dokumencie model opisywał kwoty ze skanu w podsumowaniu, ale pomijał je w tabeli kwot. Dlatego w dokumencie mieszanym do 30 stron (strony z tekstem i maksymalnie 5 stron bez warstwy tekstowej) serwer wycina strony skanu i wysyła je w osobnym wywołaniu, równolegle z główną analizą. Kwoty i daty z tych stron trafiają do wyniku z fizycznym numerem strony i oznaczeniem „Odczyt z obrazu”. Wywołanie zużywa jedną dodatkową próbę z dziennego limitu i startuje tylko wtedy, gdy w limicie zostaje jeszcze miejsce na ponowienie głównej analizy. Jeśli się nie uda, wynik pochodzi z głównej analizy. Nazwy stron powtórzone na skanie wielkimi literami lub z inicjałem imienia nie są dodawane drugi raz. Na umowie testowej obie stawki z aneksu trafiły do tabeli w 6 z 6 analiz po poprawkach.
 
 Wcześniejsza wersja uruchamiała Tesseract.js w przeglądarce. Pomiar na stronie skanu wykazał 8–20 s odczytu, co razem z analizą przekraczało cel 30 s, a przy limicie 8 s wynik OCR często przepadał. Dlatego OCR został wyłączony. Model może błędnie odczytać skan: warto sprawdzić daty, nazwy własne i kwoty na oryginale. Serwer zachował opcjonalne pole `ocr` w żądaniu multipart, ale frontend go nie wysyła.
 
@@ -78,7 +78,7 @@ Kontrola nie potwierdza znaczenia kwoty ani kompletności listy. Przy nietypowym
 
 Backend wypisuje na standardowe wyjście jeden wpis JSON po zakończeniu przyjętego żądania. Pole `totalMs` obejmuje odbiór pliku i przetwarzanie na serwerze, `inspectMs` mierzy kontrolę PDF, a `attempts` zawiera czas i wynik każdej próby analizy. Pusta lista oznacza brak próby. Wpis nie zawiera nazwy ani treści dokumentu, odpowiedzi modelu czy klucza API.
 
-Wyniki `invalid_json`, `invalid_schema` i `invalid_page` wskazują powód ewentualnego ponowienia. `sdk_timeout` oznacza przekroczenie czasu pojedynczego wywołania SDK, a `deadline` wyczerpanie wspólnego czasu na sprawdzenie pliku i analizę. Czas widziany przez użytkownika obejmuje dodatkowo odczyt lokalny, komunikację i wyświetlenie wyniku.
+Wyniki `invalid_json`, `invalid_schema` i `invalid_page` wskazują powód ewentualnego ponowienia. `sdk_timeout` oznacza przekroczenie czasu pojedynczego wywołania SDK, a `deadline` wyczerpanie wspólnego czasu na sprawdzenie pliku i analizę. Serwer ma na to 28 s, pojedyncze wywołanie SDK 25 s, a przeglądarka czeka na odpowiedź do 35 s. Czas widziany przez użytkownika obejmuje dodatkowo odczyt lokalny, komunikację i wyświetlenie wyniku.
 
 ### Ograniczenia plików i ruchu
 
@@ -101,6 +101,6 @@ Serwer trzyma PDF w pamięci, odczytuje jego metadane i koduje plik w Base64 na 
 
 Demo jest dostępne bez logowania, a za wywołania OpenAI płaci właściciel aplikacji. Limit minutowy ogranicza ruch z jednego adresu IP, ale wiele osób może korzystać z demo przez cały dzień. Dlatego `OPENAI_DAILY_CALLS` ogranicza łączną liczbę prób i zmniejsza ryzyko nieplanowanych kosztów przy dużym ruchu lub automatycznym wysyłaniu plików.
 
-Przykładowo `OPENAI_DAILY_CALLS=50` pozwala na 50 prób dziennie. Każda próba zużywa jedno wywołanie, również gdy zakończy się błędem. Jeśli odpowiedź nie przejdzie walidacji JSON, aplikacja ponawia analizę raz, o ile pozostało wolne wywołanie. Plik odrzucony przed analizą nie zużywa dziennej puli.
+Przykładowo `OPENAI_DAILY_CALLS=50` pozwala na 50 prób dziennie. Każda próba zużywa jedno wywołanie, również gdy zakończy się błędem. Jeśli odpowiedź nie przejdzie walidacji JSON, aplikacja ponawia analizę raz, o ile pozostało wolne wywołanie, a pierwsza próba trwała najwyżej 13 s. Dłuższa próba nie zostawia czasu na ponowienie w limicie 28 s. Plik odrzucony przed analizą nie zużywa dziennej puli.
 
 Licznik odnawia się o 00:00 UTC. Serwer przechowuje liczniki w pamięci, więc restart zeruje je, a każda dodatkowa instancja ma własną pulę. Koszt zależy od liczby tokenów wejściowych i wyjściowych. Sam limit prób nie gwarantuje maksymalnej kwoty wydatków.

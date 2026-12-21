@@ -4,7 +4,7 @@
 
 - ChatGPT — analiza wymagań i wybór architektury aplikacji.
 - Codex — implementacja i testy w Vitest oraz Chrome. Do sprawdzenia analizy PDF użyłem kontrolowanych odpowiedzi i rzeczywistych wywołań OpenAI Responses API.
-- Claude Code — końcowa weryfikacja: powtarzalność analizy na produkcji, porządkowanie konfiguracji i dokumentacji. Instrukcje dla agenta są w `CLAUDE.md`, a subagent do review w `.claude/agents/code-reviewer.md`.
+- Claude Code — weryfikacja i rozwój końcowy: powtarzalność analizy na produkcji, długie dokumenty (F-08), lokalna historia (F-09), odczyt stron skanu, review subagentem i dokumentacja. Instrukcje dla agenta są w `CLAUDE.md`, a subagent do review w `.claude/agents/code-reviewer.md`.
 
 ## Kluczowe prompty
 
@@ -32,10 +32,6 @@ OCR w przeglądarce, przygotowany wcześniej przez Codex, miał limit 8 s. Pomia
 
 Pierwsza wersja podziału długich dokumentów, napisana przez Claude Code, przeszła testy, ale review subagenta wykazał, że jedna słaba część (np. ostatnia strona z podpisami) psuła analizę całego dokumentu, a ponowienia w częściach nie mieściły się w czasie. Poprawki: równe części, pomijanie nieudanej części, brak ponowień w częściach, zapasowe podsumowanie, limit 100 stron i rezerwacja wywołań z góry. Ponowny test fikcyjnej umowy 35 stron: HTTP 200 w 7,1 s.
 
-Moja poprawka liczenia zdań (Claude Code) wprowadziła nowy błąd: „r.” po dacie łączyło dwa zdania, więc poprawne podsumowanie z 3 zdań liczyło się jako 2. Diagnostyka czasów pokazała ponowienia w 2 z 3 analiz i czas ok. 26 s. Test odtworzył błąd, a poprawka łączy fragmenty tylko po skrótach, które nie kończą zdania, lub gdy kolejny fragment zaczyna się małą literą. W kolejnych 3 analizach nie było ponowień.
+Poprawka liczenia zdań przygotowana przez Claude Code dwukrotnie wprowadziła regresję: najpierw „r.” po dacie łączyło dwa zdania, potem fragment zaczynający się liczbą (np. „55 350 PLN to zaliczka.”) był doklejany do poprzedniego zdania. Pierwszą wykryła diagnostyka czasów (ponowienia, ok. 26 s), drugą review subagenta. Obie odtworzyły testy przed poprawką.
 
-Model opisywał stawkę z zeskanowanego aneksu w podsumowaniu, ale nie dodawał jej do tabeli kwot. Zmiana promptu nie pomogła w 3 próbach. Osobne wywołanie dla samej strony skanu odczytało obie stawki, więc serwer wykonuje je równolegle z główną analizą.
-
-Review subagenta code-reviewer (Claude Code) zmian ze skanami nie znalazł blokerów, ale wykazał regresję w mojej poprawce liczenia zdań. Reguła „fragment zaczynający się cyfrą kontynuuje zdanie” odrzucała poprawne podsumowanie typu „… netto. 55 350 PLN netto to zaliczka. …”. Teraz zdanie jest kontynuowane tylko wtedy, gdy kolejny fragment zaczyna się małą literą, a „ok.” i „m.in.” są na liście skrótów. Review wskazał też, że wywołanie dla skanów mogło zabrać ostatnie dzienne wywołanie potrzebne do ponowienia głównej analizy (wynik 429 zamiast analizy) oraz że brakowało zabezpieczenia przy scalaniu wyników i odczycie stron. Do każdego przypadku najpierw powstał test, który nie przechodził. Po poprawkach wszystkie 17 zapisanych prawdziwych wyników modelu nadal przechodzi walidację.
-
-Wynik z produkcji po wdrożeniu pokazał dwie usterki. Uzupełnienie ze skanu dodawało strony aneksu zapisane wielkimi literami i podpisy z inicjałami („KWADRAT SOFTWARE S.A.”, „A. Kowalczyk”) obok pełnych nazw; to był mój błąd w scalaniu, widoczny we wszystkich 6 zapisanych wynikach z uzupełnieniem. Model raz zakończył podsumowanie fragmentem JSON „},”. Oba przypadki odtworzyły testy przed poprawką; kolejna prawdziwa analiza zwróciła 2 organizacje i 9 osób bez duplikatów.
+Model opisywał stawkę z zeskanowanego aneksu w podsumowaniu, ale nie dodawał jej do tabeli kwot; zmiana promptu nie pomogła w 3 próbach. Osobne wywołanie dla samych stron skanu odczytało obie stawki, więc serwer wykonuje je równolegle z główną analizą. Review wskazał, że to wywołanie mogło zabrać ostatnią próbę z limitu dziennego, a wynik z produkcji pokazał duplikaty stron umowy z aneksu („KWADRAT SOFTWARE S.A.”, „A. Kowalczyk”) i raz resztkę JSON „},” na końcu podsumowania. Wszystko poprawiono z testami; kolejna analiza: HTTP 200 w 17,9 s, bez duplikatów.
