@@ -159,3 +159,26 @@ test("keeps dates in chronological order after adding scanned pages", () => {
     "2026-03-20",
   ]);
 });
+
+test("marks dates read only from a scanned page for checking", () => {
+  const scan: Analysis = {
+    ...base,
+    document: { ...base.document, pages: 1 },
+    amounts: [],
+    dates: [
+      { date: "2026-03-20", context: "Data aneksu" },
+      { date: "2027-03-20", context: "Data zawarcia aneksu" },
+    ],
+    unreadablePages: undefined,
+    omittedAmounts: undefined,
+    unlistedAmounts: undefined,
+  };
+  expect(mergeScanResult(base, scan, [11]).dates).toEqual([
+    { date: "2026-03-20", context: "Aneks" },
+    {
+      date: "2027-03-20",
+      context:
+        "Data zawarcia aneksu (odczyt z obrazu strony 11, sprawdź w oryginale)",
+    },
+  ]);
+});

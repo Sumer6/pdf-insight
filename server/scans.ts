@@ -79,12 +79,15 @@ export function mergeScanResult(
       .filter((a) => !known.has(key(a))),
   ];
   const knownDates = new Set(main.dates.map((d) => d.date));
+  // Like amounts read from an image, a date read only from a scan is marked
+  // for checking: the model can misread it (e.g. the year).
+  const note = ` (odczyt z obrazu ${scanPages.length === 1 ? "strony" : "stron"} ${scanPages.join(", ")}, sprawdź w oryginale)`;
   const dates = [
     ...main.dates,
     ...unique(
       scan.dates.filter((d) => !knownDates.has(d.date)),
       (d) => d.date,
-    ),
+    ).map((d) => ({ ...d, context: d.context + note })),
   ].sort((a, b) => a.date.localeCompare(b.date));
   const listed = new Set(amounts.map((a) => a.currency + a.value));
   const unreadablePages = (main.unreadablePages ?? []).filter(
