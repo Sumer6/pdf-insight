@@ -163,6 +163,12 @@ export function Results({ result, onReset }: Props) {
           {doc.title && doc.fileName + " · "}Liczba stron: {doc.pages} · Data:{" "}
           {doc.date ?? "brak danych"}
         </p>
+        <p className="ai-note">
+          Podsumowanie, opisy i podział na organizacje i osoby tworzy AI.
+          Aplikacja sprawdza w tekście PDF tylko kwoty i daty, a nie ich
+          znaczenie ani kompletność wyniku. Ważne informacje sprawdź w
+          oryginale.
+        </p>
         <PageNotice pages={result.unreadablePages ?? []} />
         <nav aria-label="Sekcje wyniku">
           <a href="#amounts">Kwoty ({amounts.length})</a>
@@ -184,12 +190,6 @@ export function Results({ result, onReset }: Props) {
             </ul>
           </div>
         </div>
-        <p className="ai-note">
-          Podsumowanie, opisy i podział na organizacje i osoby tworzy AI.
-          Aplikacja sprawdza w tekście PDF tylko kwoty i daty, a nie ich
-          znaczenie ani kompletność wyniku. Ważne informacje sprawdź w
-          oryginale.
-        </p>
       </section>
       <section id="amounts" tabIndex={-1}>
         <Amounts
