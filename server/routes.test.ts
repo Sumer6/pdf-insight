@@ -436,3 +436,25 @@ test("leaves the last daily call for a retry of the main analysis", async () => 
   expect(response.status).toBe(200);
   expect(generate).toHaveBeenCalledTimes(2);
 });
+test("retries the scanned page call once when its first answer is invalid", async () => {
+  const { post, generate } = await setup();
+  const scan = JSON.parse(valid);
+  scan.result.amounts = [
+    { printed: "13 100,00", page: 1, currency: "PLN", context: "Nowa stawka" },
+  ];
+  generate
+    .mockImplementationOnce(
+      () =>
+        new Promise<string>((resolve) => setTimeout(() => resolve(valid), 200)),
+    )
+    .mockResolvedValueOnce(
+      JSON.stringify({ ...JSON.parse(valid), unreadablePages: [3] }),
+    )
+    .mockResolvedValueOnce(JSON.stringify(scan));
+  const response = await post(await mixedPdf());
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    amounts: [{ value: 13100, page: 2, verifiedInText: false }],
+  });
+  expect(generate).toHaveBeenCalledTimes(3);
+});
