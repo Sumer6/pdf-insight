@@ -4,13 +4,13 @@ type DateItem = Analysis["dates"][number];
 
 // Dates written as 2026-10-12 or 12.10.2026; impossible dates are skipped.
 function datesIn(text: string) {
-  const found: string[] = [];
+  const found: { iso: string; written: string }[] = [];
   const pattern = /\b(\d{4})-(\d{2})-(\d{2})\b|\b(\d{2})\.(\d{2})\.(\d{4})\b/gu;
   for (const m of text.matchAll(pattern)) {
     const iso = m[1] ? `${m[1]}-${m[2]}-${m[3]}` : `${m[6]}-${m[5]}-${m[4]}`;
     const parsed = new Date(`${iso}T00:00:00Z`);
     if (!Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(iso))
-      found.push(iso);
+      found.push({ iso, written: m[0] });
   }
   return found;
 }
@@ -26,12 +26,21 @@ export function completeDates(dates: DateItem[], texts: string[]) {
     byDate.set(date, contexts);
   }
   for (const text of texts)
-    for (const date of datesIn(text))
-      if (!byDate.has(date)) byDate.set(date, [text]);
+    for (const { iso, written } of datesIn(text))
+      if (!byDate.has(iso)) byDate.set(iso, [clauseWith(text, written)]);
   return [...byDate].map(([date, contexts]) => ({
     date,
     context: contexts.join("; "),
   }));
+}
+
+// The clause that mentions the date ("12 300,00" keeps its comma), cut to
+// about 100 characters at a word boundary.
+function clauseWith(text: string, written: string) {
+  const clause =
+    text.split(/[;,]\s/u).find((part) => part.includes(written)) ?? text;
+  if (clause.length <= 100) return clause;
+  return `${clause.slice(0, clause.lastIndexOf(" ", 99))}…`;
 }
 
 export function sentences(text: string, language: string) {
