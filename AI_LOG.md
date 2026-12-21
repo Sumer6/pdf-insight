@@ -4,7 +4,7 @@
 
 - ChatGPT — analiza wymagań i wybór architektury aplikacji.
 - Codex — implementacja i testy w Vitest oraz Chrome. Do sprawdzenia analizy PDF użyłem kontrolowanych odpowiedzi i rzeczywistych wywołań OpenAI Responses API.
-- Claude Code — końcowa weryfikacja: powtarzalność analizy na produkcji, porządkowanie konfiguracji i dokumentacji.
+- Claude Code — końcowa weryfikacja: powtarzalność analizy na produkcji, porządkowanie konfiguracji i dokumentacji. Instrukcje dla agenta są w `CLAUDE.md`, a subagent do review w `.claude/agents/code-reviewer.md`.
 
 ## Kluczowe prompty
 
