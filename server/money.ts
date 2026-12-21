@@ -72,10 +72,3 @@ export function indexMoney(text: string, mode: "page" | "narrative" = "page") {
   }
   return { empty: !text.trim(), seen, prices };
 }
-
-export function containsAmount(text: string, value: number, currency?: string) {
-  const { prices } = indexMoney(text);
-  return currency
-    ? (prices.get(value)?.has(currency) ?? false)
-    : prices.has(value);
-}
