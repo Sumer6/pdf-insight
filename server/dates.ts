@@ -101,10 +101,11 @@ function documentDates(text: string) {
 
 // Like amounts, dates are checked against the PDF text. A date the text does
 // not contain (a misread year, a day picked for "I kwartał 2027", a date read
-// only from a scan) stays in the list, marked for checking. A PDF without any
-// text layer gives nothing to check against.
+// only from a scan) stays in the list, marked for checking. In a fully scanned
+// PDF every date is marked, as every amount is read from the image. No texts
+// at all means the pages could not be read, so nothing is marked.
 export function markDatesInText(dates: DateItem[], texts: string[]) {
-  if (!texts.some(Boolean)) return dates;
+  if (!texts.length) return dates;
   const printed = new Set(texts.flatMap(documentDates));
   return dates.map((item) => ({
     ...item,

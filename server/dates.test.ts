@@ -63,9 +63,16 @@ test("checks dates against the PDF text in common written forms", () => {
   ).toEqual(missing);
 });
 
-test("leaves dates unmarked when no page has a text layer", () => {
+test("marks every date of a fully scanned PDF, like its amounts", () => {
   const dates = [{ date: "2026-01-01", context: "Opis" }];
-  expect(markDatesInText(dates, ["", ""])).toEqual(dates);
+  expect(markDatesInText(dates, ["", ""])).toEqual([
+    { ...dates[0], verifiedInText: false },
+  ]);
+});
+
+test("leaves dates unmarked when the text could not be read", () => {
+  const dates = [{ date: "2026-01-01", context: "Opis" }];
+  expect(markDatesInText(dates, [])).toEqual(dates);
 });
 
 test("checks a long run of letters in linear time", () => {
