@@ -102,11 +102,11 @@ export function mergeScanResult(
     amounts,
     dates,
     entities: {
-      organizations: unique([
-        ...main.entities.organizations,
-        ...scan.entities.organizations,
-      ]),
-      people: unique([...main.entities.people, ...scan.entities.people]),
+      organizations: addNew(
+        main.entities.organizations,
+        scan.entities.organizations,
+      ),
+      people: addNew(main.entities.people, scan.entities.people),
     },
     unreadablePages: unreadablePages.length ? unreadablePages : undefined,
     omittedAmounts: omittedAmounts.length ? omittedAmounts : undefined,
@@ -118,4 +118,26 @@ export function mergeScanResult(
 
 function unique<T>(items: T[], key: (item: T) => string = String) {
   return [...new Map(items.map((item) => [key(item), item])).values()];
+}
+
+// Scanned pages often repeat known parties in capitals or with an initial
+// ("KWADRAT SOFTWARE S.A.", "A. Kowalczyk"): those are not new entities.
+function addNew(known: string[], found: string[]) {
+  const key = (name: string) =>
+    name.toLocaleLowerCase("pl").replace(/\s+/gu, " ").trim();
+  const names = [...known];
+  for (const name of found) {
+    const short = /^(\p{L})\. ?(.+)$/u.exec(key(name));
+    const duplicate = names.some((other) => {
+      const full = key(other);
+      return (
+        full === key(name) ||
+        (short !== null &&
+          full.startsWith(short[1]) &&
+          full.endsWith(` ${short[2]}`))
+      );
+    });
+    if (!duplicate) names.push(name);
+  }
+  return names;
 }
