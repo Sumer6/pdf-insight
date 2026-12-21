@@ -37,3 +37,5 @@ Poprawka liczenia zdań przygotowana przez Claude Code dwukrotnie wprowadziła r
 Model opisywał stawkę z zeskanowanego aneksu w podsumowaniu, ale nie dodawał jej do tabeli kwot; zmiana promptu nie pomogła w 3 próbach. Osobne wywołanie dla samych stron skanu odczytało obie stawki, więc serwer wykonuje je równolegle z główną analizą. Review wskazał, że to wywołanie mogło zabrać ostatnią próbę z limitu dziennego, a wynik z produkcji pokazał duplikaty stron umowy z aneksu („KWADRAT SOFTWARE S.A.”, „A. Kowalczyk”) i raz resztkę JSON „},” na końcu podsumowania. Wszystko poprawiono z testami; kolejna analiza: HTTP 200 w 17,9 s, bez duplikatów.
 
 W jednej analizie produkcyjnej model podał tylko 10 z 27 dat (wynik 24/29), choć podsumowanie wymieniało brakujące. Serwer dopisuje teraz daty z podsumowania i punktów oraz łączy opisy tej samej daty; kolejna analiza: 29/29.
+
+Kolejne review subagenta wykazało, że skracanie opisu dopisanej daty (Claude Code) mogło wyciąć z opisu samą datę, gdy stała dalej niż na 100. znaku zdania. Opis jest teraz wycinany wokół daty; dwa testy odtworzyły błąd przed poprawką.
