@@ -8,9 +8,15 @@ export function findUnlistedAmounts(
   narrative: string,
   candidates: ExtractedAmount[],
 ) {
-  const listed = new Set(
+  return amountsMissingFrom(
+    narrative,
     candidates.map(({ printed, currency }) => currency + parseMoney(printed)),
   );
+}
+
+// Amounts with a currency in the narrative whose currency + value is not listed.
+export function amountsMissingFrom(narrative: string, listedKeys: string[]) {
+  const listed = new Set(listedKeys);
   const mentions = [];
   for (const [value, currencies] of indexMoney(narrative, "narrative").prices) {
     for (const currency of currencies) {

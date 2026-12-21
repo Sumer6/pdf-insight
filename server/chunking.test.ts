@@ -214,3 +214,25 @@ test("analyzes the whole PDF at once when it cannot be split", async () => {
   expect(synthesize).not.toHaveBeenCalled();
   expect(result.document.pages).toBe(40);
 });
+
+test("checks amounts in the combined summary against all listed amounts", () => {
+  const amount = { value: 100, currency: "PLN", context: "Opłata", page: 2 };
+  const merged = mergeAnalyses(
+    [
+      {
+        firstPage: 1,
+        result: part("a.pdf", 10, {
+          amounts: [amount],
+          unlistedAmounts: [{ value: 300, currency: "PLN" }],
+        }),
+      },
+    ],
+    { fileName: "a.pdf", pages: 31 },
+    {
+      summary:
+        "Opłata wynosi 100,00 PLN. Kara to 200,00 PLN. Strony podpisały.",
+      keyPoints: ["A", "B", "C"],
+    },
+  );
+  expect(merged.unlistedAmounts).toEqual([{ value: 200, currency: "PLN" }]);
+});
