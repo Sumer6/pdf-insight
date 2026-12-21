@@ -102,3 +102,19 @@ it("links to result sections and gives the export one download action", async ()
   expect(html.match(/Pobierz JSON/g)).toHaveLength(1);
   expect(html).toContain("Acme");
 });
+
+it("folds amounts only when more than one would be hidden", () => {
+  const amounts = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      page: 1,
+      context: `Pozycja ${i + 1}`,
+      currency: "PLN",
+      value: 100 + i,
+      verifiedInText: true,
+    }));
+  const seven = renderToStaticMarkup(<Amounts amounts={amounts(7)} />);
+  expect(seven).not.toContain("Pozostałe kwoty");
+  expect(seven).toContain("Pozycja 7");
+  const eight = renderToStaticMarkup(<Amounts amounts={amounts(8)} />);
+  expect(eight).toContain("Pozostałe kwoty (2)");
+});
