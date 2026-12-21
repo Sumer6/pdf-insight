@@ -2,7 +2,16 @@ import type { Analysis } from "../shared/analysis.ts";
 
 type DateItem = Analysis["dates"][number];
 
-// Dates written as 2026-10-12 or 12.10.2026; impossible dates are skipped.
+// Impossible dates such as 2026-02-30 give undefined.
+function toIso(year: string, month: string | number, day: string) {
+  const iso = `${year}-${String(month).padStart(2, "0")}-${day.padStart(2, "0")}`;
+  const parsed = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(iso)
+    ? iso
+    : undefined;
+}
+
+// Dates the model writes: 2026-10-12 or 12.10.2026.
 function datesIn(text: string) {
   const found: { iso: string; written: string }[] = [];
   const patterns = [
@@ -11,16 +20,94 @@ function datesIn(text: string) {
   ];
   for (const pattern of patterns)
     for (const m of text.matchAll(pattern)) {
-      const { year, month, day } = m.groups ?? {};
-      const iso = `${year}-${month}-${day}`;
-      const parsed = new Date(`${iso}T00:00:00Z`);
-      if (
-        !Number.isNaN(parsed.getTime()) &&
-        parsed.toISOString().startsWith(iso)
-      )
-        found.push({ iso, written: m[0] });
+      const { year = "", month = "", day = "" } = m.groups ?? {};
+      const iso = toIso(year, month, day);
+      if (iso) found.push({ iso, written: m[0] });
     }
   return found;
+}
+
+const polishMonths = [
+  "stycznia",
+  "lutego",
+  "marca",
+  "kwietnia",
+  "maja",
+  "czerwca",
+  "lipca",
+  "sierpnia",
+  "września",
+  "października",
+  "listopada",
+  "grudnia",
+];
+const englishMonths = [
+  "january",
+  "february",
+  "march",
+  "april",
+  "may",
+  "june",
+  "july",
+  "august",
+  "september",
+  "october",
+  "november",
+  "december",
+];
+// "czerwca", "June", "Jun" or "Sept" gives the month number.
+function monthNumber(word: string) {
+  const name = word.toLowerCase();
+  const polish = polishMonths.indexOf(name);
+  if (polish >= 0) return polish + 1;
+  const english = englishMonths.findIndex(
+    (month) => name.length >= 3 && month.startsWith(name),
+  );
+  return english >= 0 ? english + 1 : undefined;
+}
+
+// Dates as a document prints them: 2026-04-01, 1.04.2027, 05/05/2026,
+// 3 czerwca 2024 r., 5 May 2026 or June 30, 2026. A slash date is read both
+// day-first and month-first, since this only confirms dates.
+function documentDates(text: string) {
+  const found: (string | undefined)[] = [];
+  const all = (pattern: RegExp) =>
+    Array.from(text.matchAll(pattern), (m) => m.groups ?? {});
+  for (const { year = "", month = "", day = "" } of all(
+    /\b(?<year>\d{4})-(?<month>\d{1,2})-(?<day>\d{1,2})\b/gu,
+  ))
+    found.push(toIso(year, month, day));
+  for (const { year = "", month = "", day = "", sep } of all(
+    /\b(?<day>\d{1,2})(?<sep>[./-])(?<month>\d{1,2})\k<sep>(?<year>\d{4})\b/gu,
+  )) {
+    found.push(toIso(year, month, day));
+    if (sep === "/") found.push(toIso(year, day, month));
+  }
+  for (const { year = "", name = "", day = "" } of [
+    ...all(
+      /\b(?<day>\d{1,2})(?:st|nd|rd|th)?\.?\s+(?<name>\p{L}+)\.?,?\s+(?<year>\d{4})\b/gu,
+    ),
+    ...all(
+      /(?<name>\p{L}+)\.?\s+(?<day>\d{1,2})(?:st|nd|rd|th)?,?\s+(?<year>\d{4})\b/gu,
+    ),
+  ]) {
+    const month = monthNumber(name);
+    if (month) found.push(toIso(year, month, day));
+  }
+  return found.filter((iso) => iso !== undefined);
+}
+
+// Like amounts, dates are checked against the PDF text. A date the text does
+// not contain (a misread year, a day picked for "I kwartał 2027", a date read
+// only from a scan) stays in the list, marked for checking. A PDF without any
+// text layer gives nothing to check against.
+export function markDatesInText(dates: DateItem[], texts: string[]) {
+  if (!texts.some(Boolean)) return dates;
+  const printed = new Set(texts.flatMap(documentDates));
+  return dates.map((item) => ({
+    ...item,
+    verifiedInText: printed.has(item.date),
+  }));
 }
 
 // One entry per date with its descriptions joined. A date the model wrote in

@@ -422,3 +422,26 @@ test("retries the scanned page call once when its first answer is invalid", asyn
   });
   expect(generate).toHaveBeenCalledTimes(3);
 });
+
+test("marks a date that the PDF text does not contain", async () => {
+  const { post, generate } = await setup();
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  doc.addPage().drawText("Umowa z dnia 12.03.2026", { x: 50, y: 700, font });
+  const output = JSON.parse(valid);
+  output.result.dates = [
+    { date: "2026-03-12", context: "Zawarcie umowy" },
+    { date: "2026-06-03", context: "Wcześniejsza umowa" },
+  ];
+  generate.mockResolvedValue(JSON.stringify(output));
+  const response = await post(Buffer.from(await doc.save()));
+  expect(response.status).toBe(200);
+  expect((await response.json()).dates).toEqual([
+    { date: "2026-03-12", context: "Zawarcie umowy", verifiedInText: true },
+    {
+      date: "2026-06-03",
+      context: "Wcześniejsza umowa",
+      verifiedInText: false,
+    },
+  ]);
+});

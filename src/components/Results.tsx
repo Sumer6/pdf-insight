@@ -195,12 +195,19 @@ export function Results({ result, onReset }: Props) {
       <section id="dates" tabIndex={-1}>
         <h2>Daty</h2>
         {dates.length === 0 && <p>Brak danych</p>}
-        {dates.map(({ date, context }, i) => (
+        {dates.map(({ date, context, verifiedInText }, i) => (
           <div className="row" key={i}>
             <strong>
               <time dateTime={date}>{date}</time>
             </strong>
-            <div>{context}</div>
+            <div>
+              {context}
+              {verifiedInText === false && (
+                <div className="source">
+                  Nie znaleziono w tekście PDF. Sprawdź w oryginale.
+                </div>
+              )}
+            </div>
           </div>
         ))}
       </section>

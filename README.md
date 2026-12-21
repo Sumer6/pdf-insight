@@ -56,7 +56,7 @@ npm run build
 
 PDF.js odczytuje tekst w przeglądarce i wskazuje strony bez warstwy tekstowej, np. skany. Model OpenAI otrzymuje cały plik PDF, łącznie z obrazami stron, i odczytuje skany bezpośrednio. Aplikacja nie używa osobnego OCR.
 
-W pełnym dokumencie model opisywał kwoty ze skanu w podsumowaniu, ale pomijał je w tabeli kwot. Dlatego w dokumencie mieszanym do 30 stron (strony z tekstem i maksymalnie 5 stron bez warstwy tekstowej) serwer wycina strony skanu i wysyła je w osobnym wywołaniu, równolegle z główną analizą. Kwoty i daty z tych stron trafiają do wyniku z fizycznym numerem strony i oznaczeniem „Odczyt z obrazu”. Data, którą podał tylko odczyt skanu, ma w opisie dopisek „odczyt z obrazu strony …, sprawdź w oryginale”, bo model może źle odczytać np. rok. Wywołanie zużywa jedną dodatkową próbę z dziennego limitu (dwie, jeśli pierwsza odpowiedź nie przejdzie walidacji) i startuje tylko wtedy, gdy w limicie zostaje jeszcze miejsce na ponowienie głównej analizy. Jeśli się nie uda, wynik pochodzi z głównej analizy. Organizacje i osoby pochodzą tylko z głównej analizy, bo skan powtarza je w innej formie (np. wielkimi literami lub z inicjałem). Na umowie testowej obie stawki z aneksu trafiły do tabeli w 6 z 6 analiz po poprawkach.
+W pełnym dokumencie model opisywał kwoty ze skanu w podsumowaniu, ale pomijał je w tabeli kwot. Dlatego w dokumencie mieszanym do 30 stron (strony z tekstem i maksymalnie 5 stron bez warstwy tekstowej) serwer wycina strony skanu i wysyła je w osobnym wywołaniu, równolegle z główną analizą. Kwoty i daty z tych stron trafiają do wyniku z fizycznym numerem strony i oznaczeniem „Odczyt z obrazu”. Daty ze skanu nie występują w tekście PDF, więc kontrola dat oznacza je do sprawdzenia. Wywołanie zużywa jedną dodatkową próbę z dziennego limitu (dwie, jeśli pierwsza odpowiedź nie przejdzie walidacji) i startuje tylko wtedy, gdy w limicie zostaje jeszcze miejsce na ponowienie głównej analizy. Jeśli się nie uda, wynik pochodzi z głównej analizy. Organizacje i osoby pochodzą tylko z głównej analizy, bo skan powtarza je w innej formie (np. wielkimi literami lub z inicjałem). Na umowie testowej obie stawki z aneksu trafiły do tabeli w 6 z 6 analiz po poprawkach.
 
 Wcześniejsza wersja uruchamiała Tesseract.js w przeglądarce. Pomiar na stronie skanu wykazał 8–20 s odczytu, co razem z analizą przekraczało cel 30 s, a przy limicie 8 s wynik OCR często przepadał. Dlatego OCR został wyłączony. Model może błędnie odczytać skan: warto sprawdzić daty, nazwy własne i kwoty na oryginale. Serwer przyjmuje wyłącznie sam plik PDF (`Content-Type: application/pdf`).
 
@@ -73,6 +73,12 @@ Model podaje oryginalny zapis liczby, walutę, kontekst i numer strony PDF. Serw
 | `unlistedAmounts` | Kwoty z walutą wymienione w podsumowaniu lub punktach, dla których model nie podał osobnej pozycji ze źródłem. Pozostają poza listą `amounts`. |
 
 Kontrola nie potwierdza znaczenia kwoty ani kompletności listy. Przy nietypowym układzie tabel lub niejednoznacznej walucie może pominąć poprawną wartość. Model może również błędnie odczytać skan lub pomylić nazwę produktu z organizacją.
+
+### Kontrola dat
+
+Serwer szuka każdej daty z wyniku w tekście całego PDF. Rozpoznaje zapisy 2026-04-01, 1.04.2026, 01/04/2026, „3 czerwca 2024 r.”, „5 May 2026” i „June 30, 2026”. Data znaleziona w tekście ma `verifiedInText: true`. Data, której tekst nie zawiera, zostaje na liście z `verifiedInText: false` i uwagą „Nie znaleziono w tekście PDF. Sprawdź w oryginale.” Tak oznaczone są daty z błędnym rokiem lub dniem, daty wyliczone przez model (np. „30 dni od podpisania”) i daty ze stron skanu. PDF bez warstwy tekstowej zostawia daty bez oznaczenia. Tekst stron jest odczytywany równolegle z analizą AI, a błąd odczytu zostawia daty bez oznaczenia, zamiast przerywać analizę.
+
+Na 27 zapisanych wynikach (569 dat) kontrola oznaczyła 10 różnych błędów modelu, m.in. 2026-06-03 zamiast 3 czerwca 2024 r., 2026-04-12 zamiast 2026-10-12 i 2027-01-01 wybrany dla „I kwartał 2027 r.”. Nie oznaczyła żadnej daty, która występuje w tekście. Poza błędami oznaczone były poprawne daty dostępne tylko na stronach skanu, np. 2027-04-01 z aneksu umowy testowej.
 
 ### Diagnostyka czasu analizy
 
