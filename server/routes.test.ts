@@ -445,3 +445,31 @@ test("marks a date that the PDF text does not contain", async () => {
     },
   ]);
 });
+
+test("marks dates missing from the text of a long PDF", async () => {
+  const { post, generate } = await setup();
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  for (let n = 1; n <= 31; n++)
+    doc.addPage().drawText(n === 31 ? "Koniec 12.03.2026" : `Strona ${n}`, {
+      x: 50,
+      y: 700,
+      font,
+    });
+  const output = JSON.parse(valid);
+  output.result.dates = [
+    { date: "2026-03-12", context: "Zawarcie umowy" },
+    { date: "2026-06-03", context: "Wcześniejsza umowa" },
+  ];
+  generate.mockResolvedValue(JSON.stringify(output));
+  const response = await post(Buffer.from(await doc.save()));
+  expect(response.status).toBe(200);
+  expect((await response.json()).dates).toEqual([
+    { date: "2026-03-12", context: "Zawarcie umowy", verifiedInText: true },
+    {
+      date: "2026-06-03",
+      context: "Wcześniejsza umowa",
+      verifiedInText: false,
+    },
+  ]);
+});

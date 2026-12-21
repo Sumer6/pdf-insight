@@ -13,26 +13,17 @@ import {
   maxPages,
   type Synthesize,
 } from "./chunking.ts";
-import { analyzeScanPages, findScanPages, mergeScanResult } from "./scans.ts";
+import {
+  analyzeScanPages,
+  findScanPages,
+  mergeScanResult,
+  readAllPages,
+} from "./scans.ts";
 import { markDatesInText } from "./dates.ts";
 import type { Analysis } from "../shared/analysis.ts";
 
-// The text is read while the model works. A page that cannot be read leaves
-// the dates unchecked rather than failing the analysis.
-async function readAll(
-  pages: number,
-  readPage: (n: number) => Promise<string>,
-) {
-  try {
-    const all: string[] = [];
-    for (let n = 1; n <= pages; n++) all.push(await readPage(n));
-    return all;
-  } catch {
-    return [];
-  }
-}
-async function withCheckedDates(result: Analysis, texts: Promise<string[]>) {
-  return { ...result, dates: markDatesInText(result.dates, await texts) };
+function withCheckedDates(result: Analysis, texts: string[]) {
+  return { ...result, dates: markDatesInText(result.dates, texts) };
 }
 
 function unpack(body: Buffer) {
@@ -212,12 +203,13 @@ export function analysisRouter(
       try {
         if (metadata.pages > maxPages)
           throw new ApiError(413, "Dokument przekracza limit 100 stron.");
-        const texts = readAll(metadata.pages, readPage);
         if (metadata.pages > longDocumentPages) {
           // Reserve every call up front so parallel requests cannot waste them.
           const needed = callsForLongDocument(metadata.pages);
           checkAllowance(needed);
           calls += needed;
+          // The text is read while the model works on the parts.
+          const texts = readAllPages(metadata.pages, readPage);
           const result = await analyzeLong(
             pdf,
             metadata,
@@ -227,9 +219,10 @@ export function analysisRouter(
             readPage,
             synthesize,
           );
-          res.json(await withCheckedDates(result, texts));
+          res.json(withCheckedDates(result, await texts));
         } else {
-          const scanPages = await findScanPages(metadata.pages, readPage);
+          const texts = await readAllPages(metadata.pages, readPage);
+          const scanPages = findScanPages(texts);
           // The main call starts first, so it takes the daily allowance first.
           const [result, scanResult] = await Promise.all([
             analyze(pdf, metadata, limited, signal, metrics.attempts, readPage),
@@ -245,7 +238,7 @@ export function analysisRouter(
               : undefined,
           ]);
           res.json(
-            await withCheckedDates(
+            withCheckedDates(
               scanResult
                 ? mergeScanResult(result, scanResult, scanPages)
                 : result,

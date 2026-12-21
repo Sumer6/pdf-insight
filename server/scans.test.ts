@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { analysisSchema, type Analysis } from "../shared/analysis.ts";
-import { findScanPages, mergeScanResult } from "./scans.ts";
+import { findScanPages, mergeScanResult, readAllPages } from "./scans.ts";
 
 const base: Analysis = {
   document: {
@@ -33,12 +33,11 @@ const base: Analysis = {
   unlistedAmounts: [{ value: 13100, currency: "PLN" }],
 };
 
-test("finds pages without a text layer only in mixed documents", async () => {
-  const text = ["Strona", "", "Tekst", ""];
-  const read = async (page: number) => text[page - 1];
-  expect(await findScanPages(4, read)).toEqual([2, 4]);
-  expect(await findScanPages(2, async () => "")).toEqual([]);
-  expect(await findScanPages(2, async () => "tekst")).toEqual([]);
+test("finds pages without a text layer only in mixed documents", () => {
+  expect(findScanPages(["Strona", "", "Tekst", ""])).toEqual([2, 4]);
+  expect(findScanPages(["", ""])).toEqual([]);
+  expect(findScanPages(["tekst", "tekst"])).toEqual([]);
+  expect(findScanPages([])).toEqual([]);
 });
 
 test("adds amounts and dates read from scanned pages with physical page numbers", () => {
@@ -112,12 +111,15 @@ test("keeps the main result when the merged result would be invalid", () => {
   expect(mergeScanResult(base, scan, [99])).toBe(base);
 });
 
-test("skips the scan supplement when a page cannot be read", async () => {
-  const read = async (page: number) => {
+test("reads every page once in order, or nothing when a page cannot be read", async () => {
+  const text = ["Strona", "", "Tekst"];
+  expect(await readAllPages(3, async (page) => text[page - 1])).toEqual(text);
+  const broken = async (page: number) => {
     if (page === 2) throw new Error("broken page");
     return "";
   };
-  expect(await findScanPages(3, read)).toEqual([]);
+  // No texts: no scan supplement and no date marks.
+  expect(await readAllPages(3, broken)).toEqual([]);
 });
 
 test("takes only amounts and dates from scanned pages, not parties", () => {
