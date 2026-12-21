@@ -133,7 +133,7 @@ export async function analyzeLong(
     chunks = await splitPdf(pdf);
   } catch {
     // pdf-lib cannot split e.g. encrypted files that PDF.js can still read.
-    return analyze(pdf, metadata, request, signal, attempts, readPage, [], 1);
+    return analyze(pdf, metadata, request, signal, attempts, readPage, 1);
   }
   // Parts run in parallel and without retries to stay within the deadline.
   const settled = await Promise.allSettled(
@@ -146,7 +146,6 @@ export async function analyzeLong(
         signal,
         attempts,
         (page) => readPage(page + chunk.firstPage - 1),
-        [],
         1,
       ),
     })),

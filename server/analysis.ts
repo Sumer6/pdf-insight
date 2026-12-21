@@ -11,7 +11,6 @@ import {
 import { findUnlistedAmounts, verifyAmounts } from "./verifyAmounts.ts";
 import { completeDates } from "./dates.ts";
 import { splitSentences } from "../shared/analysis.ts";
-import type { Scan } from "../shared/upload.ts";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -69,7 +68,6 @@ export type Generate = (
   retry: false | Issue,
   signal: AbortSignal,
   recordUsage?: (usage: TokenUsage) => void,
-  scans?: Scan[],
 ) => Promise<string>;
 
 function originalPdf(pdf: Buffer): ResponseInputContent[] {
@@ -86,7 +84,7 @@ export function createGenerator(
   timeout = 25000,
   prepare: (pdf: Buffer) => ResponseInputContent[] = originalPdf,
 ): Generate {
-  return async (pdf, retry, signal, recordUsage, scans = []) => {
+  return async (pdf, retry, signal, recordUsage) => {
     if (!process.env.OPENAI_API_KEY)
       throw new ApiError(503, "Analiza AI nie jest skonfigurowana.");
     const client = new OpenAI({ maxRetries: 0, timeout });
@@ -99,17 +97,7 @@ export function createGenerator(
           : {}),
         store: false,
         instructions: instructions + (retry ? correction(retry) : ""),
-        input: [
-          {
-            role: "user",
-            content: scans.length
-              ? [
-                  ...prepare(pdf),
-                  { type: "input_text", text: JSON.stringify({ ocr: scans }) },
-                ]
-              : prepare(pdf),
-          },
-        ],
+        input: [{ role: "user", content: prepare(pdf) }],
         text: { format },
         max_output_tokens: 5000,
       },
@@ -168,7 +156,6 @@ async function validateOutput(
   metadata: PdfMetadata,
   readPage: ReadPage,
   signal: AbortSignal,
-  scans: Scan[],
 ): Promise<Analysis | Issue> {
   let output: unknown;
   try {
@@ -200,7 +187,6 @@ async function validateOutput(
     unreadablePages,
     readPage,
     signal,
-    scans,
   );
   const unlistedAmounts = findUnlistedAmounts(
     [facts.summary, ...facts.keyPoints].join("\n"),
@@ -233,7 +219,6 @@ export async function analyze(
   signal: AbortSignal,
   attempts: Attempt[],
   readPage: ReadPage,
-  scans: Scan[] = [],
   maxAttempts = 2,
 ) {
   let retry: false | Issue = false;
@@ -247,22 +232,10 @@ export async function analyze(
     let outcome: Attempt["outcome"] | undefined = "error";
     let tokens: TokenUsage | undefined;
     try {
-      const raw = await request(
-        pdf,
-        retry,
-        signal,
-        (usage) => {
-          tokens = usage;
-        },
-        scans,
-      );
-      const result = await validateOutput(
-        raw,
-        metadata,
-        readPage,
-        signal,
-        scans,
-      );
+      const raw = await request(pdf, retry, signal, (usage) => {
+        tokens = usage;
+      });
+      const result = await validateOutput(raw, metadata, readPage, signal);
       if ("reason" in result) {
         outcome = result.reason;
         retry = result;

@@ -311,59 +311,23 @@ test("a local amount problem preserves other fields even at the last available c
   expect(generate).toHaveBeenCalledTimes(1);
 });
 
-function scanUpload(page: number) {
+test("accepts only a PDF body, not the old multipart upload with OCR text", async () => {
+  const { url, generate } = await setup();
   const form = new FormData();
   form.append(
     "pdf",
     new Blob([blankPdf()], { type: "application/pdf" }),
     "test.pdf",
   );
-  form.append("ocr", JSON.stringify([{ page, text: "Oferta 123,45 EUR" }]));
-  return form;
-}
-test("checks scan matches separately from the text layer and flags conflicts", async () => {
-  const { url, generate } = await setup();
-  const output = JSON.parse(valid);
-  output.result.amounts = ["123,45", "100"].map((printed) => ({
-    printed,
-    currency: "EUR",
-    context: "Oferta",
-    page: 1,
-  }));
-  generate.mockResolvedValue(JSON.stringify(output));
+  form.append("ocr", JSON.stringify([{ page: 1, text: "Oferta 123,45 EUR" }]));
   const response = await fetch(url, {
     method: "POST",
-    body: scanUpload(1),
+    body: form,
     headers: { "X-File-Name": "test.pdf" },
   });
-  expect(response.status).toBe(200);
-  expect((await response.json()).amounts).toEqual([
-    expect.objectContaining({
-      value: 123.45,
-      verifiedInText: false,
-      ocrMatch: true,
-    }),
-    expect.objectContaining({
-      value: 100,
-      verifiedInText: false,
-      ocrMatch: false,
-    }),
-  ]);
-  expect(generate.mock.calls[0][4]).toEqual([
-    { page: 1, text: "Oferta 123,45 EUR" },
-  ]);
-});
-test("rejects OCR outside the PDF before calling the model", async () => {
-  const { url, generate } = await setup();
-  const response = await fetch(url, {
-    method: "POST",
-    body: scanUpload(2),
-    headers: { "X-File-Name": "test.pdf" },
-  });
-  expect(response.status).toBe(400);
+  expect(response.status).toBe(415);
   expect(generate).not.toHaveBeenCalled();
 });
-
 test.each([true, false])(
   "isolates IP limits behind Railway only when configured (%s)",
   async (railway) => {
