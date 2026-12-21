@@ -40,7 +40,18 @@ function clauseWith(text: string, written: string) {
   const clause =
     text.split(/[;,]\s/u).find((part) => part.includes(written)) ?? text;
   if (clause.length <= 100) return clause;
-  return `${clause.slice(0, clause.lastIndexOf(" ", 99))}…`;
+  // About 100 characters around the date, cut at spaces where possible.
+  const at = clause.indexOf(written);
+  const after = at + written.length;
+  const space = clause.indexOf(" ", Math.max(0, at - 50));
+  const start = at > 50 && space >= 0 && space < at ? space + 1 : 0;
+  const limit = Math.max(start + 100, after);
+  const cut = clause.lastIndexOf(" ", limit);
+  const end =
+    limit >= clause.length ? clause.length : cut >= after ? cut : limit;
+  const prefix = start > 0 ? "…" : "";
+  const suffix = end < clause.length ? "…" : "";
+  return `${prefix}${clause.slice(start, end)}${suffix}`;
 }
 
 export function sentences(text: string, language: string) {
