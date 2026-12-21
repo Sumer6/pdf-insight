@@ -67,3 +67,36 @@ test("leaves dates unmarked when no page has a text layer", () => {
   const dates = [{ date: "2026-01-01", context: "Opis" }];
   expect(markDatesInText(dates, ["", ""])).toEqual(dates);
 });
+
+test("checks a long run of letters in linear time", () => {
+  const start = performance.now();
+  markDatesInText(
+    [{ date: "2026-01-01", context: "Opis" }],
+    ["ą".repeat(20_000) + " a".repeat(20_000)],
+  );
+  expect(performance.now() - start).toBeLessThan(500);
+});
+
+test("finds a date with r. or a word stuck to it", () => {
+  const marked = markDatesInText(
+    ["2026-03-12", "2024-06-03", "2026-04-01", "2026-05-02"].map((date) => ({
+      date,
+      context: "Opis",
+    })),
+    [
+      "z dnia 12.03.2026r., umowa z 3 czerwca 2024r., start 2026-04-01r., dnia2.05.2026",
+    ],
+  );
+  expect(marked.every((d) => d.verifiedInText)).toBe(true);
+});
+
+test("reads a slash date both day-first and month-first", () => {
+  const marked = markDatesInText(
+    ["2026-06-05", "2026-05-06", "2026-06-07"].map((date) => ({
+      date,
+      context: "Opis",
+    })),
+    ["Valid until 05/06/2026."],
+  );
+  expect(marked.map((d) => d.verifiedInText)).toEqual([true, true, false]);
+});

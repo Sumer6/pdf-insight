@@ -66,29 +66,31 @@ function monthNumber(word: string) {
   return english >= 0 ? english + 1 : undefined;
 }
 
-// Dates as a document prints them: 2026-04-01, 1.04.2027, 05/05/2026,
+// Dates as a document prints them: 2026-04-01, 1.04.2027, 05/06/2026,
 // 3 czerwca 2024 r., 5 May 2026 or June 30, 2026. A slash date is read both
-// day-first and month-first, since this only confirms dates.
+// day-first and month-first, since this only confirms dates. Digit lookarounds
+// instead of \b also accept "12.03.2026r."; month names are 3-12 letters and
+// start a word, so a long run of letters is scanned in linear time.
 function documentDates(text: string) {
   const found: (string | undefined)[] = [];
   const all = (pattern: RegExp) =>
     Array.from(text.matchAll(pattern), (m) => m.groups ?? {});
   for (const { year = "", month = "", day = "" } of all(
-    /\b(?<year>\d{4})-(?<month>\d{1,2})-(?<day>\d{1,2})\b/gu,
+    /(?<!\d)(?<year>\d{4})-(?<month>\d{1,2})-(?<day>\d{1,2})(?!\d)/gu,
   ))
     found.push(toIso(year, month, day));
   for (const { year = "", month = "", day = "", sep } of all(
-    /\b(?<day>\d{1,2})(?<sep>[./-])(?<month>\d{1,2})\k<sep>(?<year>\d{4})\b/gu,
+    /(?<!\d)(?<day>\d{1,2})(?<sep>[./-])(?<month>\d{1,2})\k<sep>(?<year>\d{4})(?!\d)/gu,
   )) {
     found.push(toIso(year, month, day));
     if (sep === "/") found.push(toIso(year, day, month));
   }
   for (const { year = "", name = "", day = "" } of [
     ...all(
-      /\b(?<day>\d{1,2})(?:st|nd|rd|th)?\.?\s+(?<name>\p{L}+)\.?,?\s+(?<year>\d{4})\b/gu,
+      /(?<!\d)(?<day>\d{1,2})(?:st|nd|rd|th)?\.?\s+(?<name>\p{L}{3,12})\.?,?\s+(?<year>\d{4})(?!\d)/gu,
     ),
     ...all(
-      /(?<name>\p{L}+)\.?\s+(?<day>\d{1,2})(?:st|nd|rd|th)?,?\s+(?<year>\d{4})\b/gu,
+      /(?<!\p{L})(?<name>\p{L}{3,12})\.?\s+(?<day>\d{1,2})(?:st|nd|rd|th)?,?\s+(?<year>\d{4})(?!\d)/gu,
     ),
   ]) {
     const month = monthNumber(name);
