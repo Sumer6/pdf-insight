@@ -124,18 +124,18 @@ export function analysisRouter(
         "Dzienny limit analiz został wyczerpany. Spróbuj po północy czasu UTC.",
       );
   }
-  const limited: Generate = (pdf, retry, signal, recordUsage, scans) => {
-    checkAllowance(1);
-    calls++;
-    return request(pdf, retry, signal, recordUsage, scans);
-  };
+  // Uses one call while `needed` calls are still available today.
+  const reserving =
+    (needed: number): Generate =>
+    (pdf, retry, signal, recordUsage, scans) => {
+      checkAllowance(needed);
+      calls++;
+      return request(pdf, retry, signal, recordUsage, scans);
+    };
+  const limited = reserving(1);
   // The scanned page supplement runs only while one more call stays free
   // for a retry of the main analysis.
-  const limitedScan: Generate = (pdf, retry, signal, recordUsage, scans) => {
-    checkAllowance(2);
-    calls++;
-    return request(pdf, retry, signal, recordUsage, scans);
-  };
+  const limitedScan = reserving(2);
   router.use((req, res, next) => {
     const origin = req.get("Origin");
     const local =

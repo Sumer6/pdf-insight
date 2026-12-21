@@ -24,20 +24,24 @@ export async function splitPdf(pdf: Buffer) {
   const size = Math.ceil(total / Math.ceil(total / chunkPages));
   const chunks = [];
   for (let first = 0; first < total; first += size) {
-    const part = await PDFDocument.create();
     const indices = Array.from(
       { length: Math.min(size, total - first) },
       (_, i) => first + i,
     );
-    for (const page of await part.copyPages(source, indices))
-      part.addPage(page);
     chunks.push({
-      pdf: Buffer.from(await part.save()),
+      pdf: await extractPages(source, indices),
       firstPage: first + 1,
       pages: indices.length,
     });
   }
   return chunks;
+}
+
+// Copies the given zero-based pages into a new PDF.
+export async function extractPages(source: PDFDocument, indices: number[]) {
+  const part = await PDFDocument.create();
+  for (const page of await part.copyPages(source, indices)) part.addPage(page);
+  return Buffer.from(await part.save());
 }
 
 const synthesisSchema = z.strictObject({
@@ -51,7 +55,7 @@ export type Synthesize = (
   signal: AbortSignal,
 ) => Promise<Synthesis>;
 
-const unique = <T>(items: T[], key: (item: T) => string = String) => [
+export const unique = <T>(items: T[], key: (item: T) => string = String) => [
   ...new Map(items.map((item) => [key(item), item])).values(),
 ];
 
