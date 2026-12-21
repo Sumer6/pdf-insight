@@ -12,20 +12,29 @@ import { extractPages, unique } from "./chunking.ts";
 // focused call that runs in parallel with the main analysis.
 const maxScanPages = 5;
 
-// Pages without a text layer, but only when the document also has text pages:
-// in a fully scanned PDF the main call already looks only at images.
-export async function findScanPages(
+// The text of every page, for scan detection and the date check. A page that
+// cannot be read gives no texts: the main analysis then runs on its own and
+// dates stay unmarked.
+export async function readAllPages(
   pages: number,
   readPage: (page: number) => Promise<string>,
 ) {
-  const scans: number[] = [];
   try {
-    for (let n = 1; n <= pages; n++) if (!(await readPage(n))) scans.push(n);
+    const texts: string[] = [];
+    for (let n = 1; n <= pages; n++) texts.push(await readPage(n));
+    return texts;
   } catch {
-    // A page that cannot be read leaves the main analysis on its own.
     return [];
   }
-  return scans.length < pages && scans.length <= maxScanPages ? scans : [];
+}
+
+// Pages without a text layer, but only when the document also has text pages:
+// in a fully scanned PDF the main call already looks only at images.
+export function findScanPages(texts: string[]) {
+  const scans = texts.flatMap((text, i) => (text ? [] : [i + 1]));
+  return scans.length < texts.length && scans.length <= maxScanPages
+    ? scans
+    : [];
 }
 
 export async function analyzeScanPages(

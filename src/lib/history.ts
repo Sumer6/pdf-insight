@@ -24,10 +24,13 @@ export function browserStorage(): Storage | undefined {
 export function loadHistory(storage?: Storage): HistoryEntry[] {
   if (!storage) return [];
   try {
-    const parsed = z
-      .array(entrySchema)
-      .safeParse(JSON.parse(storage.getItem(key) ?? "[]"));
-    return parsed.success ? parsed.data : [];
+    const saved: unknown = JSON.parse(storage.getItem(key) ?? "[]");
+    if (!Array.isArray(saved)) return [];
+    // An entry from another version of the app is skipped, not the whole list.
+    return saved.flatMap((item) => {
+      const entry = entrySchema.safeParse(item);
+      return entry.success ? [entry.data] : [];
+    });
   } catch {
     return [];
   }

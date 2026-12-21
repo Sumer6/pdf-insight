@@ -76,6 +76,17 @@ describe("local analysis history", () => {
     };
     expect(saveToHistory(storage, analysis("a.pdf"))).toBe(false);
   });
+  it("drops only the entries that no longer pass validation", () => {
+    const storage = memoryStorage();
+    saveToHistory(storage, analysis("dobry.pdf"));
+    const saved = JSON.parse(storage.getItem("pdf-insight-history") ?? "[]");
+    // e.g. an entry written by a newer or older version of the app
+    saved.push({ ...saved[0], id: "zly", result: { summary: 1 } });
+    storage.setItem("pdf-insight-history", JSON.stringify(saved));
+    expect(loadHistory(storage).map((e) => e.result.document.fileName)).toEqual(
+      ["dobry.pdf"],
+    );
+  });
 });
 
 it("treats blocked storage as an empty history", async () => {

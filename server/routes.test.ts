@@ -104,7 +104,7 @@ test.each([
     ],
   });
 });
-test("records a timeout without exposing the exception or retrying", async () => {
+test("maps a stray timeout exception to 504 without exposing it or retrying", async () => {
   const { generate, post, report } = await setup();
   generate.mockRejectedValue(new DOMException("private text", "TimeoutError"));
   expect((await post()).status).toBe(504);
@@ -113,7 +113,8 @@ test("records a timeout without exposing the exception or retrying", async () =>
     status: 504,
     totalMs: expect.any(Number),
     inspectMs: expect.any(Number),
-    attempts: [{ ms: expect.any(Number), outcome: "timeout" }],
+    // Real timeouts are recorded as sdk_timeout or deadline.
+    attempts: [{ ms: expect.any(Number), outcome: "error" }],
   });
 });
 test("strict output and trusted PDF metadata", async () => {
@@ -175,6 +176,8 @@ test("rejects bad input before generation", async () => {
     415,
   );
   expect((await post(new Uint8Array(maxBytes + 1))).status).toBe(413);
+  // Exactly 10 MB passes the size limit and fails only on the PDF header.
+  expect((await post(new Uint8Array(maxBytes))).status).toBe(400);
   expect(generate).not.toHaveBeenCalled();
 });
 test("allows only the demo origin in production", async () => {
@@ -428,6 +431,34 @@ test("marks a date that the PDF text does not contain", async () => {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   doc.addPage().drawText("Umowa z dnia 12.03.2026", { x: 50, y: 700, font });
+  const output = JSON.parse(valid);
+  output.result.dates = [
+    { date: "2026-03-12", context: "Zawarcie umowy" },
+    { date: "2026-06-03", context: "Wcześniejsza umowa" },
+  ];
+  generate.mockResolvedValue(JSON.stringify(output));
+  const response = await post(Buffer.from(await doc.save()));
+  expect(response.status).toBe(200);
+  expect((await response.json()).dates).toEqual([
+    { date: "2026-03-12", context: "Zawarcie umowy", verifiedInText: true },
+    {
+      date: "2026-06-03",
+      context: "Wcześniejsza umowa",
+      verifiedInText: false,
+    },
+  ]);
+});
+
+test("marks dates missing from the text of a long PDF", async () => {
+  const { post, generate } = await setup();
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  for (let n = 1; n <= 31; n++)
+    doc.addPage().drawText(n === 31 ? "Koniec 12.03.2026" : `Strona ${n}`, {
+      x: 50,
+      y: 700,
+      font,
+    });
   const output = JSON.parse(valid);
   output.result.dates = [
     { date: "2026-03-12", context: "Zawarcie umowy" },

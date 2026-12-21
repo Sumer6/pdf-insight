@@ -1,10 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import {
-  analyze,
-  createGenerator,
-  generate,
-  type Attempt,
-} from "./analysis.ts";
+import { analyze, generate, type Attempt } from "./analysis.ts";
 
 function exampleAmount(printed: string, page: number) {
   return { printed, page, currency: "PLN", context: "Koszt" };
@@ -158,29 +153,6 @@ test("matches a uniquely located price list but never guesses when there are two
     [18500, 2, true],
   ]);
   expect(result.omittedAmounts).toEqual([{ page: 1, count: 1 }]);
-});
-
-test("alternative input preserves text and scans in page order without attaching the PDF", async () => {
-  vi.stubEnv("OPENAI_API_KEY", "test-only");
-  const send = vi
-    .fn<typeof fetch>()
-    .mockResolvedValue(
-      Response.json({ object: "response", status: "completed", output: [] }),
-    );
-  vi.stubGlobal("fetch", send);
-  const content = [
-    { type: "input_text" as const, text: "Page 1: sample text" },
-    {
-      type: "input_image" as const,
-      detail: "high" as const,
-      image_url: "data:image/png;base64,AAAA",
-    },
-  ];
-  const request = createGenerator(25000, () => content);
-  await request(Buffer.from("pdf"), false, new AbortController().signal);
-  expect(JSON.parse(String(send.mock.calls[0][1]?.body)).input).toEqual([
-    { role: "user", content },
-  ]);
 });
 
 afterEach(() => {

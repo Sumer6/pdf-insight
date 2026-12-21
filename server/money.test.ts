@@ -1,5 +1,13 @@
 import { expect, it } from "vitest";
-import { parseMoney, containsAmount } from "./money.ts";
+import { parseMoney, indexMoney } from "./money.ts";
+
+// Test helper: is the amount in the text, optionally with this currency?
+function containsAmount(text: string, value: number, currency?: string) {
+  const { prices } = indexMoney(text);
+  return currency
+    ? (prices.get(value)?.has(currency) ?? false)
+    : prices.has(value);
+}
 
 it.each([
   ["45 670,50", 45670.5],
