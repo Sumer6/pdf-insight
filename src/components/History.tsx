@@ -38,7 +38,7 @@ export function History({ entries, onOpen, onRemove, onClear }: Props) {
                   Otwórz
                 </button>
                 <button
-                  className="secondary"
+                  className="quiet"
                   onClick={() => onRemove(entry.id)}
                   aria-label={`Usuń ${doc.fileName} z historii`}
                 >
@@ -49,7 +49,7 @@ export function History({ entries, onOpen, onRemove, onClear }: Props) {
           );
         })}
       </ul>
-      <button className="secondary" onClick={onClear}>
+      <button className="quiet" onClick={onClear}>
         Wyczyść historię
       </button>
     </section>

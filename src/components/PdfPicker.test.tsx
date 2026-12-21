@@ -109,6 +109,10 @@ it("links to result sections and gives the export one download action", async ()
   expect(html).toContain(
     "Aplikacja sprawdza w tekście PDF tylko kwoty i daty, a nie ich znaczenie ani kompletność wyniku.",
   );
+  // Shown before the summary, not below a long list of key points.
+  expect(html.indexOf("Aplikacja sprawdza")).toBeLessThan(
+    html.indexOf("Podsumowanie</h3>"),
+  );
 });
 
 it("says the browser only checks the file before it goes to OpenAI", () => {
