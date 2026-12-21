@@ -95,43 +95,16 @@ export function mergeScanResult(
   const unlistedAmounts = (main.unlistedAmounts ?? []).filter(
     (a) => !listed.has(a.currency + a.value),
   );
+  // Parties come from the main analysis, which sees the whole PDF: scans
+  // repeat them in other forms ("KWADRAT SOFTWARE S.A. Wrocław").
   const merged = analysisSchema.safeParse({
     ...main,
     amounts,
     dates,
-    entities: {
-      organizations: addNew(
-        main.entities.organizations,
-        scan.entities.organizations,
-      ),
-      people: addNew(main.entities.people, scan.entities.people),
-    },
     unreadablePages: unreadablePages.length ? unreadablePages : undefined,
     omittedAmounts: omittedAmounts.length ? omittedAmounts : undefined,
     unlistedAmounts: unlistedAmounts.length ? unlistedAmounts : undefined,
   });
   // The supplement must never turn a valid main result into an error.
   return merged.success ? merged.data : main;
-}
-
-// Scanned pages often repeat known parties in capitals or with an initial
-// ("KWADRAT SOFTWARE S.A.", "A. Kowalczyk"): those are not new entities.
-function addNew(known: string[], found: string[]) {
-  const key = (name: string) =>
-    name.toLocaleLowerCase("pl").replace(/\s+/gu, " ").trim();
-  const names = [...known];
-  for (const name of found) {
-    const short = /^(\p{L})\. ?(.+)$/u.exec(key(name));
-    const duplicate = names.some((other) => {
-      const full = key(other);
-      return (
-        full === key(name) ||
-        (short !== null &&
-          full.startsWith(short[1]) &&
-          full.endsWith(` ${short[2]}`))
-      );
-    });
-    if (!duplicate) names.push(name);
-  }
-  return names;
 }
