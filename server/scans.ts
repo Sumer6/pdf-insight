@@ -5,6 +5,7 @@ import {
   type PdfMetadata,
 } from "../shared/analysis.ts";
 import { analyze, type Attempt, type Generate } from "./analysis.ts";
+import { extractPages, unique } from "./chunking.ts";
 
 // In a long document with text, the model tends to skip amounts printed only
 // on scanned pages (e.g. a scanned amendment). Those pages get a separate,
@@ -37,14 +38,11 @@ export async function analyzeScanPages(
 ) {
   try {
     const source = await PDFDocument.load(pdf);
-    const part = await PDFDocument.create();
-    const copied = await part.copyPages(
-      source,
-      scanPages.map((page) => page - 1),
-    );
-    for (const page of copied) part.addPage(page);
     return await analyze(
-      Buffer.from(await part.save()),
+      await extractPages(
+        source,
+        scanPages.map((page) => page - 1),
+      ),
       { fileName: metadata.fileName, pages: scanPages.length },
       request,
       signal,
@@ -114,10 +112,6 @@ export function mergeScanResult(
   });
   // The supplement must never turn a valid main result into an error.
   return merged.success ? merged.data : main;
-}
-
-function unique<T>(items: T[], key: (item: T) => string = String) {
-  return [...new Map(items.map((item) => [key(item), item])).values()];
 }
 
 // Scanned pages often repeat known parties in capitals or with an initial
