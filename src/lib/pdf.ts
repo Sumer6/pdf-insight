@@ -1,4 +1,3 @@
-import { pageText } from "../../shared/pageText.ts";
 import type { getDocument } from "pdfjs-dist";
 import { metadataSchema } from "../../shared/analysis.ts";
 import { maxBytes, pdfSignature } from "../../shared/upload.ts";
@@ -27,20 +26,8 @@ export async function readPdf(file: File, load: typeof getDocument) {
       fileName: file.name,
       pages: pdf.numPages,
     });
-    const texts: string[] = [];
-    const emptyPages: number[] = [];
-    for (let n = 1; n <= pdf.numPages; n++) {
-      const page = await pdf.getPage(n);
-      try {
-        const text = pageText((await page.getTextContent()).items);
-        texts.push(text);
-        // Pages without a text layer (e.g. scans) are read by the model from the PDF image.
-        if (!text) emptyPages.push(n);
-      } finally {
-        page.cleanup();
-      }
-    }
-    return { file, metadata, texts, emptyPages };
+    // The server reads the text; scans are read by the model from the PDF.
+    return { file, metadata };
   } catch (error) {
     if (error instanceof Error && error.name === "PasswordException")
       throw new PdfError("PDF wymaga hasła. Wybierz odblokowaną kopię.");

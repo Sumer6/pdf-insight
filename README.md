@@ -54,7 +54,7 @@ npm run build
 
 ### Odczyt skanów
 
-PDF.js odczytuje tekst w przeglądarce i wskazuje strony bez warstwy tekstowej, np. skany. Model OpenAI otrzymuje cały plik PDF, łącznie z obrazami stron, i odczytuje skany bezpośrednio. Aplikacja nie używa osobnego OCR.
+PDF.js sprawdza plik i liczbę stron w przeglądarce, a tekst stron odczytuje serwer i na jego podstawie wykrywa strony bez warstwy tekstowej, np. skany. Model OpenAI otrzymuje cały plik PDF, łącznie z obrazami stron, i odczytuje skany bezpośrednio. Aplikacja nie używa osobnego OCR.
 
 W pełnym dokumencie model opisywał kwoty ze skanu w podsumowaniu, ale pomijał je w tabeli kwot. Dlatego w dokumencie mieszanym do 30 stron (strony z tekstem i maksymalnie 5 stron bez warstwy tekstowej) serwer wycina strony skanu i wysyła je w osobnym wywołaniu, równolegle z główną analizą. Kwoty i daty z tych stron trafiają do wyniku z fizycznym numerem strony i oznaczeniem „Odczyt z obrazu”. Daty ze skanu nie występują w tekście PDF, więc kontrola dat oznacza je do sprawdzenia. Wywołanie zużywa jedną dodatkową próbę z dziennego limitu (dwie, jeśli pierwsza odpowiedź nie przejdzie walidacji) i startuje tylko wtedy, gdy w limicie zostaje jeszcze miejsce na ponowienie głównej analizy. Jeśli się nie uda, wynik pochodzi z głównej analizy. Organizacje i osoby pochodzą tylko z głównej analizy, bo skan powtarza je w innej formie (np. wielkimi literami lub z inicjałem). Na umowie testowej obie stawki z aneksu trafiły do tabeli w 6 z 6 analiz po poprawkach.
 

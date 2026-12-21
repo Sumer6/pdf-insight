@@ -26,24 +26,18 @@ it("handles corrupt PDFs", async () => {
   ).rejects.toThrow("uszkodzony");
 });
 
-it("reports pages without a text layer without running OCR", async () => {
+it("reads the page count without reading page text", async () => {
   const { vi } = await import("vitest");
-  const page = (str: string) => ({
-    getTextContent: async () => ({ items: [{ str }] }),
-    cleanup: vi.fn(),
-  });
+  const getPage = vi.fn();
   const load = vi.fn(() => ({
-    promise: Promise.resolve({
-      numPages: 2,
-      getPage: async (n: number) => page(n === 1 ? "text" : ""),
-    }),
+    promise: Promise.resolve({ numPages: 2, getPage }),
     destroy: vi.fn(),
   }));
   const result = await readPdf(
     new File(["%PDF-1.7"], "sample.pdf"),
     load as unknown as typeof getDocument,
   );
-  expect(result.emptyPages).toEqual([2]);
-  expect(result.texts).toEqual(["text", ""]);
-  expect(result).not.toHaveProperty("scans");
+  expect(result.metadata).toEqual({ fileName: "sample.pdf", pages: 2 });
+  expect(Object.keys(result).sort()).toEqual(["file", "metadata"]);
+  expect(getPage).not.toHaveBeenCalled();
 });
