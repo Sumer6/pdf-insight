@@ -14,6 +14,26 @@ import {
   type Synthesize,
 } from "./chunking.ts";
 import { analyzeScanPages, findScanPages, mergeScanResult } from "./scans.ts";
+import { markDatesInText } from "./dates.ts";
+import type { Analysis } from "../shared/analysis.ts";
+
+// The text is read while the model works. A page that cannot be read leaves
+// the dates unchecked rather than failing the analysis.
+async function readAll(
+  pages: number,
+  readPage: (n: number) => Promise<string>,
+) {
+  try {
+    const all: string[] = [];
+    for (let n = 1; n <= pages; n++) all.push(await readPage(n));
+    return all;
+  } catch {
+    return [];
+  }
+}
+async function withCheckedDates(result: Analysis, texts: Promise<string[]>) {
+  return { ...result, dates: markDatesInText(result.dates, await texts) };
+}
 
 function unpack(body: Buffer) {
   if (!Buffer.isBuffer(body)) throw new ApiError(400, "Brak dokumentu.");
@@ -32,15 +52,21 @@ async function inspect(data: Buffer, name: string) {
       fileName: decodeURIComponent(name),
       pages: pdf.numPages,
     });
-    async function readPage(n: number) {
+    // Scan detection, amount and date checks read the same pages, sometimes
+    // at the same time, so each page is read once.
+    const texts = new Map<number, Promise<string>>();
+    async function read(n: number) {
       const page = await pdf.getPage(n);
       try {
-        const content = await page.getTextContent();
-        const text = pageText(content.items);
-        return text;
+        return pageText((await page.getTextContent()).items);
       } finally {
         page.cleanup();
       }
+    }
+    function readPage(n: number) {
+      const text = texts.get(n) ?? read(n);
+      texts.set(n, text);
+      return text;
     }
     return { metadata, readPage, close: () => task.destroy() };
   } catch (error) {
@@ -186,22 +212,22 @@ export function analysisRouter(
       try {
         if (metadata.pages > maxPages)
           throw new ApiError(413, "Dokument przekracza limit 100 stron.");
+        const texts = readAll(metadata.pages, readPage);
         if (metadata.pages > longDocumentPages) {
           // Reserve every call up front so parallel requests cannot waste them.
           const needed = callsForLongDocument(metadata.pages);
           checkAllowance(needed);
           calls += needed;
-          res.json(
-            await analyzeLong(
-              pdf,
-              metadata,
-              request,
-              signal,
-              metrics.attempts,
-              readPage,
-              synthesize,
-            ),
+          const result = await analyzeLong(
+            pdf,
+            metadata,
+            request,
+            signal,
+            metrics.attempts,
+            readPage,
+            synthesize,
           );
+          res.json(await withCheckedDates(result, texts));
         } else {
           const scanPages = await findScanPages(metadata.pages, readPage);
           // The main call starts first, so it takes the daily allowance first.
@@ -219,9 +245,12 @@ export function analysisRouter(
               : undefined,
           ]);
           res.json(
-            scanResult
-              ? mergeScanResult(result, scanResult, scanPages)
-              : result,
+            await withCheckedDates(
+              scanResult
+                ? mergeScanResult(result, scanResult, scanPages)
+                : result,
+              texts,
+            ),
           );
         }
       } finally {

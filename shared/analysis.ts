@@ -130,6 +130,9 @@ export const analysisSchema = z
       )
       .optional(),
     ...fields,
+    dates: z.array(
+      fields.dates.element.extend({ verifiedInText: z.boolean().optional() }),
+    ),
   })
   .refine(({ document, amounts }) =>
     amounts.every((a) => a.page === undefined || a.page <= document.pages),

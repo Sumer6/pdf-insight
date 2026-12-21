@@ -89,7 +89,10 @@ it("links to result sections and gives the export one download action", async ()
         summary: "A. B. C.",
         keyPoints: ["A", "B", "C"],
         amounts: [],
-        dates: [],
+        dates: [
+          { date: "2026-03-12", context: "Zawarcie", verifiedInText: true },
+          { date: "2026-06-03", context: "Inna umowa", verifiedInText: false },
+        ],
         entities: { organizations: ["Acme"], people: [] },
         keywords: ["próba"],
       }}
@@ -101,6 +104,7 @@ it("links to result sections and gives the export one download action", async ()
   }
   expect(html.match(/Pobierz JSON/g)).toHaveLength(1);
   expect(html).toContain("Acme");
+  expect(html.match(/Nie znaleziono w tekście PDF/g)).toHaveLength(1);
 });
 
 it("folds amounts only when more than one would be hidden", () => {

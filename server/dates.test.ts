@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { completeDates } from "./dates.ts";
+import { completeDates, markDatesInText } from "./dates.ts";
 
 const point =
   "Aneks z 2026-03-20 podnosi abonament miesięczny za utrzymanie z 12 300,00 PLN netto do 13 100,00 PLN netto od 2027-04-01 oraz zwiększa liczbę użytkowników z 120 do 135.";
@@ -33,4 +33,37 @@ test("lists dates in chronological order", () => {
     "2026-06-30",
     "2027-01-01",
   ]);
+});
+
+test("checks dates against the PDF text in common written forms", () => {
+  const texts = [
+    "umowy nr 9/2024 z dnia 3\nczerwca 2024 r. Go-live 12.10.2026, start 2026-04-01",
+    "Effective 1.04.2027. Issued on 5 May 2026; valid until June 30, 2026. Termin: 2 września 2026 r.",
+  ];
+  const found = [
+    "2024-06-03",
+    "2026-10-12",
+    "2026-04-01",
+    "2027-04-01",
+    "2026-05-05",
+    "2026-06-30",
+    "2026-09-02",
+  ];
+  // A wrong year and a day the model picked for "I kwartał 2027".
+  const missing = ["2026-06-03", "2027-01-01"];
+  const marked = markDatesInText(
+    [...found, ...missing].map((date) => ({ date, context: "Opis" })),
+    texts,
+  );
+  expect(marked.filter((d) => d.verifiedInText).map((d) => d.date)).toEqual(
+    found,
+  );
+  expect(
+    marked.filter((d) => d.verifiedInText === false).map((d) => d.date),
+  ).toEqual(missing);
+});
+
+test("leaves dates unmarked when no page has a text layer", () => {
+  const dates = [{ date: "2026-01-01", context: "Opis" }];
+  expect(markDatesInText(dates, ["", ""])).toEqual(dates);
 });

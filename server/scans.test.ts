@@ -160,7 +160,7 @@ test("keeps dates in chronological order after adding scanned pages", () => {
   ]);
 });
 
-test("marks dates read only from a scanned page for checking", () => {
+test("adds a date read only from a scanned page as the scan describes it", () => {
   const scan: Analysis = {
     ...base,
     document: { ...base.document, pages: 1 },
@@ -175,10 +175,6 @@ test("marks dates read only from a scanned page for checking", () => {
   };
   expect(mergeScanResult(base, scan, [11]).dates).toEqual([
     { date: "2026-03-20", context: "Aneks" },
-    {
-      date: "2027-03-20",
-      context:
-        "Data zawarcia aneksu (odczyt z obrazu strony 11, sprawdź w oryginale)",
-    },
+    { date: "2027-03-20", context: "Data zawarcia aneksu" },
   ]);
 });
