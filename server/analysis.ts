@@ -184,6 +184,10 @@ async function validateOutput(
   if (unreadablePages.some((page) => page > metadata.pages))
     return { reason: "invalid_page" } as const;
   const { amounts: candidates, entities, ...facts } = parsed.data.result;
+  // The model occasionally leaks JSON punctuation into the end of a text
+  // field, e.g. "…odpowiedzialności. },".
+  facts.summary = tidyText(facts.summary);
+  facts.keyPoints = facts.keyPoints.map(tidyText);
   if (candidates.some((a) => a.page > metadata.pages))
     return { reason: "invalid_page" } as const;
   const { amounts, omittedAmounts } = await verifyAmounts(
@@ -284,4 +288,8 @@ export async function analyze(
     }
   }
   throw new ApiError(502, "Nie udało się uzyskać poprawnego wyniku analizy.");
+}
+
+function tidyText(text: string) {
+  return text.replace(/[\s{}[\],]+$/u, "") || text;
 }

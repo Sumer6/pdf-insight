@@ -119,3 +119,30 @@ test("skips the scan supplement when a page cannot be read", async () => {
   };
   expect(await findScanPages(3, read)).toEqual([]);
 });
+
+test("does not add known parties written in capitals or with an initial", () => {
+  const main: Analysis = {
+    ...base,
+    entities: {
+      organizations: ["Kwadrat Software S.A."],
+      people: ["Anna Kowalczyk", "Paweł Dąbrowski"],
+    },
+  };
+  const scan: Analysis = {
+    ...base,
+    document: { ...base.document, pages: 1 },
+    amounts: [],
+    dates: [],
+    entities: {
+      organizations: ["KWADRAT SOFTWARE S.A.", "Nowa Firma sp. z o.o."],
+      people: ["A. Kowalczyk", "P. Dąbrowski", "Jan Nowak", "J. Kowalczyk"],
+    },
+    unreadablePages: undefined,
+    omittedAmounts: undefined,
+    unlistedAmounts: undefined,
+  };
+  expect(mergeScanResult(main, scan, [11]).entities).toEqual({
+    organizations: ["Kwadrat Software S.A.", "Nowa Firma sp. z o.o."],
+    people: ["Anna Kowalczyk", "Paweł Dąbrowski", "Jan Nowak", "J. Kowalczyk"],
+  });
+});

@@ -12,8 +12,7 @@ brief/
 .vercel/
 .railway/
 
-# Local planning and project instructions
-/CLAUDE.md
-.claude/
+# Local planning notes (brief summary with acceptance criteria) and personal agent settings
 /SPECIFICATION.md
 /TASKS.md
+.claude/settings.local.json

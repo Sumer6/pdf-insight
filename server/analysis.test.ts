@@ -390,3 +390,11 @@ test("retries once when the first invalid answer came back quickly", async () =>
   ).rejects.toMatchObject({ status: 502 });
   expect(request).toHaveBeenCalledTimes(2);
 });
+test("removes JSON punctuation the model leaked at the end of a text field", async () => {
+  const result = await checkAmounts([], ["Tekst"], [], {
+    summary: "Zysk wzrósł. Koszty zmalały. Sprzedaż rośnie. },",
+    keyPoints: ["Zysk", "Koszty ]", "Sprzedaż"],
+  });
+  expect(result.summary).toBe("Zysk wzrósł. Koszty zmalały. Sprzedaż rośnie.");
+  expect(result.keyPoints).toEqual(["Zysk", "Koszty", "Sprzedaż"]);
+});
