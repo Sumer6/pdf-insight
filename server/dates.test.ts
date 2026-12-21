@@ -19,3 +19,18 @@ test("keeps the whole date when the clause has no ordinary spaces", () => {
   const [added] = completeDates([], [text]);
   expect(added.context).toContain("2026-03-20");
 });
+
+test("lists dates in chronological order", () => {
+  const dates = completeDates(
+    [
+      { date: "2027-01-01", context: "Koniec" },
+      { date: "2026-01-01", context: "Start" },
+    ],
+    ["Odbiór 2026-06-30."],
+  );
+  expect(dates.map((d) => d.date)).toEqual([
+    "2026-01-01",
+    "2026-06-30",
+    "2027-01-01",
+  ]);
+});

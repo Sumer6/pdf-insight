@@ -28,10 +28,9 @@ export function completeDates(dates: DateItem[], texts: string[]) {
   for (const text of texts)
     for (const { iso, written } of datesIn(text))
       if (!byDate.has(iso)) byDate.set(iso, [clauseWith(text, written)]);
-  return [...byDate].map(([date, contexts]) => ({
-    date,
-    context: contexts.join("; "),
-  }));
+  return [...byDate]
+    .map(([date, contexts]) => ({ date, context: contexts.join("; ") }))
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
 
 // The clause that mentions the date ("12 300,00" keeps its comma), cut to
@@ -52,9 +51,4 @@ function clauseWith(text: string, written: string) {
   const prefix = start > 0 ? "…" : "";
   const suffix = end < clause.length ? "…" : "";
   return `${prefix}${clause.slice(start, end)}${suffix}`;
-}
-
-export function sentences(text: string, language: string) {
-  const segmenter = new Intl.Segmenter(language, { granularity: "sentence" });
-  return [...segmenter.segment(text)].map((s) => s.segment.trim());
 }

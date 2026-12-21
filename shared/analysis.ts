@@ -58,9 +58,12 @@ function validSummary({
   summary: string;
 }) {
   if (!languages.has(document.language)) return false;
-  const segmenter = new Intl.Segmenter(document.language, {
-    granularity: "sentence",
-  });
+  const count = splitSentences(summary, document.language).length;
+  return count >= 3 && count <= 5;
+}
+
+export function splitSentences(text: string, language: string) {
+  const segmenter = new Intl.Segmenter(language, { granularity: "sentence" });
   // The segmenter also splits after abbreviations. A sentence continues after
   // an abbreviation that never ends a sentence ("ul. Długa", "ok. 12 300 PLN")
   // and whenever the next fragment starts with a lowercase letter
@@ -68,15 +71,20 @@ function validSummary({
   // and a sentence may start with a number ("55 350 PLN to zaliczka.").
   const abbreviation =
     /(?:^|[\s(])(?:ul|al|pl|os|dr|mgr|inż|prof|nr|tel|tj|np|ok|ust|art|pkt|m\.in)\.\s*$/iu;
-  let count = 0;
+  const sentences: string[] = [];
   let continued = false;
-  for (const { segment } of segmenter.segment(summary)) {
-    if (!/[\p{L}\p{N}]/u.test(segment)) continue;
+  for (const { segment } of segmenter.segment(text)) {
+    const last = sentences.length - 1;
+    if (!/[\p{L}\p{N}]/u.test(segment)) {
+      if (last >= 0) sentences[last] += segment;
+      continue;
+    }
     const startsMidSentence = /^\p{Ll}/u.test(segment.trimStart());
-    if (count === 0 || (!continued && !startsMidSentence)) count++;
+    if (last < 0 || (!continued && !startsMidSentence)) sentences.push(segment);
+    else sentences[last] += segment;
     continued = abbreviation.test(segment);
   }
-  return count >= 3 && count <= 5;
+  return sentences.map((sentence) => sentence.trim());
 }
 
 export const modelAnalysisSchema = z

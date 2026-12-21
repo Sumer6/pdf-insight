@@ -236,3 +236,32 @@ test("checks amounts in the combined summary against all listed amounts", () => 
   );
   expect(merged.unlistedAmounts).toEqual([{ value: 200, currency: "PLN" }]);
 });
+
+test("joins dates across parts and cleans the combined summary", () => {
+  const merged = mergeAnalyses(
+    [
+      {
+        firstPage: 1,
+        result: part("a.pdf", 10, {
+          dates: [{ date: "2026-04-01", context: "Start" }],
+        }),
+      },
+      {
+        firstPage: 11,
+        result: part("a.pdf", 10, {
+          dates: [{ date: "2026-04-01", context: "Ceny" }],
+        }),
+      },
+    ],
+    { fileName: "a.pdf", pages: 31 },
+    {
+      summary: "Umowa trwa. Koszty spadły. Strony podpisały. },",
+      keyPoints: ["A", "Odbiór 2026-06-30", "C"],
+    },
+  );
+  expect(merged.dates).toEqual([
+    { date: "2026-04-01", context: "Start; Ceny" },
+    { date: "2026-06-30", context: "Odbiór 2026-06-30" },
+  ]);
+  expect(merged.summary).toBe("Umowa trwa. Koszty spadły. Strony podpisały.");
+});
