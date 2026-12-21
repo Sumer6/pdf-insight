@@ -3,7 +3,7 @@ import express from "express";
 import { isIP } from "node:net";
 import OpenAI from "openai";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { metadataSchema } from "../shared/analysis.ts";
+import { metadataSchema, type Analysis } from "../shared/analysis.ts";
 import { maxBytes, pdfSignature } from "../shared/upload.ts";
 import { analyze, ApiError, type Generate, type Attempt } from "./analysis.ts";
 import {
@@ -20,7 +20,6 @@ import {
   readAllPages,
 } from "./scans.ts";
 import { markDatesInText } from "./dates.ts";
-import type { Analysis } from "../shared/analysis.ts";
 
 function withCheckedDates(result: Analysis, texts: string[]) {
   return { ...result, dates: markDatesInText(result.dates, texts) };

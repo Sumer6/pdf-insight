@@ -4,12 +4,12 @@ import { zodTextFormat } from "openai/helpers/zod";
 import {
   extractionSchema,
   assembleAnalysis,
+  splitSentences,
   type Analysis,
   type PdfMetadata,
 } from "../shared/analysis.ts";
 import { findUnlistedAmounts, verifyAmounts } from "./verifyAmounts.ts";
 import { completeDates } from "./dates.ts";
-import { splitSentences } from "../shared/analysis.ts";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -141,7 +141,6 @@ export type Attempt = {
     | "invalid_schema"
     | "invalid_page"
     | "output_limit"
-    | "timeout"
     | "sdk_timeout"
     | "deadline"
     | "cancelled"
@@ -250,8 +249,6 @@ export async function analyze(
           signal.reason?.name === "TimeoutError" ? "deadline" : "cancelled";
       else if (error instanceof OpenAI.APIConnectionTimeoutError)
         outcome = "sdk_timeout";
-      else if (error instanceof DOMException && error.name === "TimeoutError")
-        outcome = "timeout";
       throw error;
     } finally {
       if (outcome)

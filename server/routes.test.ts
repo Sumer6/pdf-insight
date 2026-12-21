@@ -104,7 +104,7 @@ test.each([
     ],
   });
 });
-test("records a timeout without exposing the exception or retrying", async () => {
+test("maps a stray timeout exception to 504 without exposing it or retrying", async () => {
   const { generate, post, report } = await setup();
   generate.mockRejectedValue(new DOMException("private text", "TimeoutError"));
   expect((await post()).status).toBe(504);
@@ -113,7 +113,8 @@ test("records a timeout without exposing the exception or retrying", async () =>
     status: 504,
     totalMs: expect.any(Number),
     inspectMs: expect.any(Number),
-    attempts: [{ ms: expect.any(Number), outcome: "timeout" }],
+    // Real timeouts are recorded as sdk_timeout or deadline.
+    attempts: [{ ms: expect.any(Number), outcome: "error" }],
   });
 });
 test("strict output and trusted PDF metadata", async () => {

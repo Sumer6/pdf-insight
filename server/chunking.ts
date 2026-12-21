@@ -57,7 +57,7 @@ const synthesisSchema = z.strictObject({
   summary: z.string().trim().min(1),
   keyPoints: z.array(z.string().trim().min(1)).min(3).max(7),
 });
-export type Synthesis = z.infer<typeof synthesisSchema>;
+type Synthesis = z.infer<typeof synthesisSchema>;
 export type Synthesize = (
   parts: Synthesis[],
   language: string,
