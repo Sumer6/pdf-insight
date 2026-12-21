@@ -1,5 +1,4 @@
 import OpenAI from "openai";
-import type { ResponseInputContent } from "openai/resources/responses/responses";
 import { z } from "zod";
 import { zodTextFormat } from "openai/helpers/zod";
 import {
@@ -70,20 +69,7 @@ export type Generate = (
   recordUsage?: (usage: TokenUsage) => void,
 ) => Promise<string>;
 
-function originalPdf(pdf: Buffer): ResponseInputContent[] {
-  return [
-    {
-      type: "input_file",
-      filename: "document.pdf",
-      file_data: "data:application/pdf;base64," + pdf.toString("base64"),
-    },
-  ];
-}
-
-export function createGenerator(
-  timeout = 25000,
-  prepare: (pdf: Buffer) => ResponseInputContent[] = originalPdf,
-): Generate {
+function createGenerator(timeout = 25000): Generate {
   return async (pdf, retry, signal, recordUsage) => {
     if (!process.env.OPENAI_API_KEY)
       throw new ApiError(503, "Analiza AI nie jest skonfigurowana.");
@@ -97,7 +83,19 @@ export function createGenerator(
           : {}),
         store: false,
         instructions: instructions + (retry ? correction(retry) : ""),
-        input: [{ role: "user", content: prepare(pdf) }],
+        input: [
+          {
+            role: "user",
+            content: [
+              {
+                type: "input_file",
+                filename: "document.pdf",
+                file_data:
+                  "data:application/pdf;base64," + pdf.toString("base64"),
+              },
+            ],
+          },
+        ],
         text: { format },
         max_output_tokens: 5000,
       },
